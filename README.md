@@ -1,18 +1,41 @@
-# CHESS CLI JAVA
+# Chess CLI (Java)
 
-## What is it?
-This is my project. This chess is played on terminal. 
+A terminal-based two-player chess game built with **Maven** and **JLine 3**.
 
-## What is the main feature?
-Right now, I am still developing this project. This code only can make new board, validate main.java.pieces move but not validate if the way is empty and print the board to console
+## Features
+- Interactive **JLine 3** prompt with **Tab-autocomplete** for legal SAN moves & commands, plus input history (`↑` / `↓`)
+- 2-column ANSI TUI with Unicode board framing (`╭─╮│╰─╯`), Unicode piece symbols (`♔ ♕ ♖ ♗ ♘ ♙` / `♚ ♛ ♜ ♝ ♞ ♟︎`), last-move & check highlights, captured pieces, material balance, and SAN move history
+- Supports both **Standard Algebraic Notation (SAN)** (`e4`, `Nf3`, `Bxc4`, `exd5`, `Nbd2`, `e8=Q`, `O-O`) and coordinate notation (`e2e4`, `e7e8q`)
+- Full basic rules: turn enforcement, path-blocking, Castling (short & long), Pawn promotion, En passant, Check, Checkmate, and Stalemate
+- CLI commands: `help`, `new` / `reset`, `resign`, `quit` / `exit`
 
-## How to play?
-Simply just run the main.java file
+## Requirements
+- **Java 17+**
+- **Maven 3.8+** (tested with Maven 3.9 & JDK 25)
+
+## Build & Run
+
+Build the executable fat JAR:
+```bash
+mvn package
 ```
-java main.java
+
+Run the game:
+```bash
+java -jar target/chess-cli.jar
 ```
 
-The notation to play is quite simple. For example if you want to move pawn to e4 simply type e2e4
+### Move Notation & Commands
+- SAN move: `e4`, `Nf3`, `Bxc4`, `exd5`, `Nbd2` (disambiguation), `e8=Q` (promotion)
+- Coordinate move: `<from><to>`, e.g. `e2e4`, or `<from><to><piece>`, e.g. `e7e8q`
+- Castling: `O-O` / `0-0` / `e1g1` (short) and `O-O-O` / `0-0-0` / `e1c1` (long)
+- `new` / `reset`: Start a new game
+- `resign`: Forfeit the current game
+- `quit` / `exit`: Exit the application
+- `help`: Show available commands
 
-## I Want to Contribute
-It's good if you want to help me, especially if you are have more experience than mine. If you want to contribute you can just add pull request and told me what your code do.
+## Running Tests
+
+```bash
+mvn test
+```

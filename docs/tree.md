@@ -4,7 +4,32 @@ Panduan belajar untuk modul **Game Tree Search & Puzzle Solver** (`ChessSearchEn
 
 ---
 
-## 1. Fondasi Struktur Data Tree yang Wajib Dikuasai
+## 1. Visualisasi Game Tree & Alpha-Beta Pruning
+
+```mermaid
+flowchart TD
+    R["Root: Posisi Puzzle (White to Move)"] --> M1["1. Qh5+ (MAX)"]
+    R --> M2["1. Nf3 (MAX)"]
+    R --> M3["1. Bc4 (MAX)"]
+
+    M1 --> O1["1... g6 (MIN)"]
+    M1 --> O2["1... Ke7 (MIN)"]
+    O1 --> W1["2. Qxe5# (MAX): +99997 (Mate in 2)"]
+    O2 --> W2["2. Qxe5# (MAX): +99999 (Mate in 1)"]
+
+    M1 -. "alpha = +99997" .-> M2
+    M2 --> O3["1... Nc6 (MIN): -120 (Lolos dari Mate!)"]
+    M2 --> O4["Sisa cabang 1. Nf3 (PRUNED / Beta-Cutoff)"]
+```
+
+```mermaid
+flowchart LR
+    D1["Depth 1 (TT Best Move)"] --> D2["Depth 2 (Move Order Cepat)"] --> D3["Depth 3 (Mate in 2 Terbukti)"] --> Q["Leaf depth=0: Quiescence Search (Captures Only)"] --> E["BoardEvaluator (Posisi Tenang)"]
+```
+
+---
+
+## 2. Fondasi Struktur Data Tree yang Wajib Dikuasai
 
 1. **N-ary Tree (Pohon Bercabang Banyak)**
    - Setiap node adalah satu **posisi papan**, dan setiap *edge* adalah satu **langkah legal**.
@@ -23,7 +48,7 @@ Panduan belajar untuk modul **Game Tree Search & Puzzle Solver** (`ChessSearchEn
 
 ---
 
-## 2. Algoritma Inti untuk Chess Puzzle Engine
+## 3. Algoritma Inti untuk Chess Puzzle Engine
 
 ### A. Minimax & Negamax
 - **Minimax**: pemain `MAX` memilih nilai terbesar, pemain `MIN` memilih nilai terkecil.
@@ -91,7 +116,7 @@ Panduan belajar untuk modul **Game Tree Search & Puzzle Solver** (`ChessSearchEn
 
 ---
 
-## 3. Jebakan Umum (*Common Pitfalls*)
+## 4. Jebakan Umum (*Common Pitfalls*)
 - **Lupa negasi `-beta, -alpha` di Negamax**: batas atas & bawah wajib dibalik dan dinegasikan setiap turun 1 ply.
 - **Salah tanda `MATE_SCORE`**: yang terkena skakmat adalah pihak yang **sedang mendapat giliran (`turn`)** dan punya `legalMoves.isEmpty() && isInCheck(turn)` → nilainya harus negatif (`-(MATE_SCORE - ply)`).
 - **Mutasi `Board` tanpa copy**: memanggil `board.makeMove(...)` langsung tanpa `board.copy()` akan merusak posisi cabang saudara (*sibling*).
@@ -99,7 +124,7 @@ Panduan belajar untuk modul **Game Tree Search & Puzzle Solver** (`ChessSearchEn
 
 ---
 
-## 4. Checklist Kontrak (`ChessSearchEngine`)
+## 5. Checklist Kontrak (`ChessSearchEngine`)
 - [ ] `searchBestMove(board, sideToMove, config)` mengembalikan `SearchResult` lengkap dengan `rankedMoves`, `principalVariation`, dan metrik (`nodesVisited`, `alphaBetaCutoffs`, `transpositionHits`).
 - [ ] `evaluatePlayerMove(board, playerColor, playerMove, config)` menghitung `MoveGrade`, `centipawnLoss`, `solvesStep`, serta `bestOpponentReply` & `refutationLine`.
 - [ ] `findForcedMate(board, attacker, maxMoves)` mendeteksi paksaan Mate in 1/2/3 dalam `2 * maxMoves - 1` ply.

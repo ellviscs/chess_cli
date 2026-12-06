@@ -1,4 +1,4 @@
-# Chess CLI (Java)
+# Chess CLI (Java) Raka Ganteng
 
 A terminal-based two-player chess game built with **Maven** and **JLine 3**.
 

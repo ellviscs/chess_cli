@@ -4,7 +4,36 @@ Panduan belajar untuk modul **Tactical Graph & State DAG** (`AttackGraphAnalyzer
 
 ---
 
-## 1. Fondasi Struktur Data Graph yang Wajib Dikuasai
+## 1. Visualisasi Attack-Defense Graph, BFS, dan Transposition DAG
+
+### Directed Attack-Defense Graph (Fork, Pin, Hanging Piece)
+```mermaid
+flowchart LR
+    NC7["White Nc7"] -- "attack (Fork)" --> KE8["Black Ke8"]
+    NC7 -- "attack (Fork)" --> RA8["Black Ra8 (Hanging!)"]
+    NC7 -- "attack" --> PB7["Black Pb7 (Hanging, in-def = 0)"]
+    BB5["White Bb5"] -- "ray attack (Pin)" --> ND7["Black Nd7 (Pinned)"]
+    ND7 -. "X-ray ke Raja" .-> KE8
+    QD8["Black Qd8"] -- "defend" --> ND7
+```
+
+### BFS Knight Shortest Path (`a1 -> h8 = 6 langkah`)
+```mermaid
+flowchart LR
+    L0["Level 0: a1"] --> L1["Level 1: b3, c2"] --> L2["Level 2: a5, c5, d4, e3, d1"] --> L3["Level 3..5"] --> L6["Level 6: h8 (Target Found!)"]
+```
+
+### State-Space DAG (Transposisi)
+```mermaid
+flowchart TD
+    S0["Start Position (Zobrist: 0x4A19...)"] -- "1. e4" --> A1["1. e4"] -- "1... e5" --> A2["1. e4 e5"] -- "2. Nf3" --> T["Posisi Sama (Zobrist: 0x9F3C...)"]
+    S0 -- "1. Nf3" --> B1["1. Nf3"] -- "1... e5" --> B2["1. Nf3 e5"] -- "2. e4" --> T
+    T --> TT["TranspositionTable HIT (Reuse Score & BestMove)"]
+```
+
+---
+
+## 2. Fondasi Struktur Data Graph yang Wajib Dikuasai
 
 1. **Representasi Directed Graph ($G = (V, E)$)**
    - **Vertex ($V$)**: 64 petak papan (`Position(row, col)` dari `0..7`).
@@ -21,7 +50,7 @@ Panduan belajar untuk modul **Tactical Graph & State DAG** (`AttackGraphAnalyzer
 
 ---
 
-## 2. Penerapan Graph di Chess Engine
+## 3. Penerapan Graph di Chess Engine
 
 ### A. Knight Shortest Path dengan BFS
 Contoh mencari jumlah langkah minimum Kuda dari `from` ke `to`:
@@ -93,14 +122,14 @@ int knightShortestPath(Position from, Position to) {
 
 ---
 
-## 3. Jebakan Umum (*Common Pitfalls*)
+## 4. Jebakan Umum (*Common Pitfalls*)
 - **Pawn attack vs Pawn move**: bidak Pion menyerang **diagonal** saja, bukan lurus ke depan! Saat membangun `AttackGraph`, edge serangan Pion harus tepat 2 arah diagonal depannya (termasuk ke petak kosong karena mengontrol petak Raja).
 - **Lupa `sideToMove` / `enPassant` di Zobrist Hash**: dua posisi papan yang sama persis tetapi berbeda giliran (Putih vs Hitam) atau berbeda hak castling **tidak boleh** dianggap transposisi yang sama.
 - **Memakai `TranspositionEntry` dari depth lebih dangkal**: di `ChessSearchEngine`, hasil `probe` hanya boleh memotong cabang jika `entry.depth() >= currentDepth`, sedangkan `entry.bestMove()` tetap aman dipakai untuk *Move Ordering* pada depth berapa pun.
 
 ---
 
-## 4. Checklist Kontrak (`AttackGraphAnalyzer`, `ZobristHasher`, `TranspositionTable`)
+## 5. Checklist Kontrak (`AttackGraphAnalyzer`, `ZobristHasher`, `TranspositionTable`)
 - [ ] `build(board)` menghasilkan `AttackGraph` akurat (serangan pion diagonal, tidak menembus penghalang, `pinnedPieces`, `hangingPieces`, `forkTargets`).
 - [ ] `knightShortestPath(from, to)` mengembalikan jarak BFS tepat (mis. `a1 -> h8 = 6`, `a1 -> a1 = 0`).
 - [ ] `staticExchangeEval(...)` menghitung keuntungan/kerugian tukar bidak di 1 petak.

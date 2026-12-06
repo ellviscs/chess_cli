@@ -4,7 +4,31 @@ Panduan belajar untuk modul **Move Ordering & Sorting** (`MoveOrderer`) pada ran
 
 ---
 
-## 1. Fondasi Algoritma Sorting yang Wajib Dikuasai
+## 1. Visualisasi Pipeline Move Ordering & Binary Max-Heap
+
+```mermaid
+flowchart LR
+    L["35 Langkah Legal"] --> S["Beri Skor Prioritas (TT -> MVV-LVA -> Promo -> Killer -> History)"]
+    S --> H["Build Max-Heap / Sort"]
+    H --> P["Ambil Langkah Teratas (#1)"]
+    P --> AB{"Alpha-Beta Cutoff?"}
+    AB -- "Ya (alpha >= beta)" --> CUT["Stop! Sisa 34 langkah tidak perlu diuji"]
+    AB -- "Tidak" --> NEXT["Ambil langkah berikutnya (#2, #3, ...)"] --> AB
+```
+
+```mermaid
+flowchart TD
+    H0["[0] 1,000,000 | e4 (TT Best Move)"] --> H1["[1] 108,900 | PxQ (MVV-LVA)"]
+    H0 --> H2["[2] 80,000 | Nf3 (Killer Move)"]
+    H1 --> H3["[3] 100,100 | QxP (MVV-LVA)"]
+    H1 --> H4["[4] 95,000 | e8=Q (Promotion)"]
+    H2 --> H5["[5] 1,200 | Bc4 (History)"]
+    H2 --> H6["[6] 0 | a3 (Quiet Move)"]
+```
+
+---
+
+## 2. Fondasi Algoritma Sorting yang Wajib Dikuasai
 
 1. **Kompleksitas & Karakteristik Sorting**
    - $O(n^2)$ (*Insertion Sort*, *Selection Sort*) vs $O(n \log n)$ (*MergeSort*, *QuickSort*, *HeapSort*).
@@ -21,7 +45,7 @@ Panduan belajar untuk modul **Move Ordering & Sorting** (`MoveOrderer`) pada ran
 
 ---
 
-## 2. Mengapa Move Ordering Menentukan Kecepatan Engine?
+## 3. Mengapa Move Ordering Menentukan Kecepatan Engine?
 
 | Skenario Urutan Langkah | Jumlah Node yang Dijelajahi ($b=35, d=4$) |
 | :--- | :--- |
@@ -32,7 +56,7 @@ Artinya, **algoritma sort & heuristik dari Tim 3 menentukan apakah kedalaman 4â€
 
 ---
 
-## 3. Heuristik Prioritas Langkah Catur
+## 4. Heuristik Prioritas Langkah Catur
 
 Urutkan kandidat langkah dari prioritas tertinggi ke terendah:
 
@@ -75,7 +99,7 @@ $$\text{score} = 100\_000 + (10 \times \text{value}(\text{victim})) - \text{valu
 
 ---
 
-## 4. Jebakan Umum (*Common Pitfalls*)
+## 5. Jebakan Umum (*Common Pitfalls*)
 - **Integer overflow saat menulis Comparator**: hindari `return bScore - aScore;` jika skor bisa mendekati `Integer.MAX_VALUE` / `MIN_VALUE`; selalu gunakan `Integer.compare(bScore, aScore)`.
 - **Membuang langkah yang tidak diprioritaskan**: `orderMoves` hanya boleh **mengubah urutan**, tidak boleh menghapus atau menambah langkah dari `legalMoves`.
 - **Menyimpan langkah makan ke tabel Killer**: Killer Move khusus untuk langkah *quiet* (non-capture), karena capture sudah otomatis diprioritaskan oleh MVV-LVA.
@@ -83,7 +107,7 @@ $$\text{score} = 100\_000 + (10 \times \text{value}(\text{victim})) - \text{valu
 
 ---
 
-## 5. Checklist Kontrak (`MoveOrderer`)
+## 6. Checklist Kontrak (`MoveOrderer`)
 - [ ] `orderMoves(board, legalMoves, turn, ttBestMove, ply)` selalu mengembalikan permutasi lengkap dari `legalMoves` dengan `ttBestMove` di urutan pertama.
 - [ ] `recordCutoff(move, ply, depth)` memperbarui *Killer Move* (maks 2 per `ply`, tidak duplikat) dan *History Table*.
 - [ ] `clearHeuristics()` membersihkan *Killer* dan *History* dengan aman.

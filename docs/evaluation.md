@@ -4,7 +4,38 @@ Panduan belajar untuk modul **Position Evaluator & Move Quality Grader** (`Board
 
 ---
 
-## 1. Konsep Inti yang Wajib Dikuasai
+## 1. Visualisasi Pipeline Evaluasi & Piece-Square Table (PST)
+
+```mermaid
+flowchart LR
+    B["Board State"] --> M["Material (+100..+900)"]
+    B --> P["PST 8x8 Matrix"]
+    B --> PS["Pawn Structure (Passed/Doubled/Isolated)"]
+    B --> AG["AttackGraph (Hanging/Pinned/KingZone)"]
+    M --> SUM["Total Centipawn Score"]
+    P --> SUM
+    PS --> SUM
+    AG --> SUM
+    SUM --> GR["MoveQualityGrader (CPL -> BEST..BLUNDER)"]
+```
+
+Contoh matriks **Knight Piece-Square Table (`row 0 = rank 8` s.d. `row 7 = rank 1`)** untuk Putih (untuk Hitam gunakan cermin `KNIGHT_PST[7 - row][col]`):
+
+```text
+       a    b    c    d    e    f    g    h
+  8 [ -50, -40, -30, -30, -30, -30, -40, -50 ]  <- row 0 (pinggir lemah)
+  7 [ -40, -20,   0,   0,   0,   0, -20, -40 ]  <- row 1
+  6 [ -30,   0, +10, +15, +15, +10,   0, -30 ]  <- row 2
+  5 [ -30,  +5, +15, +20, +20, +15,  +5, -30 ]  <- row 3 (kontrol pusat +20)
+  4 [ -30,   0, +15, +20, +20, +15,   0, -30 ]  <- row 4 (kontrol pusat +20)
+  3 [ -30,  +5, +10, +15, +15, +10,  +5, -30 ]  <- row 5
+  2 [ -40, -20,   0,  +5,  +5,   0, -20, -40 ]  <- row 6
+  1 [ -50, -40, -30, -30, -30, -30, -40, -50 ]  <- row 7 (baris awal)
+```
+
+---
+
+## 2. Konsep Inti yang Wajib Dikuasai
 
 1. **Satuan Centipawn (cp)**
    - `100 cp` = nilai 1 Pion.
@@ -26,7 +57,7 @@ Panduan belajar untuk modul **Position Evaluator & Move Quality Grader** (`Board
 
 ---
 
-## 2. Komponen Evaluasi Statis (`BoardEvaluator`)
+## 3. Komponen Evaluasi Statis (`BoardEvaluator`)
 
 Gabungkan beberapa sinyal ringan agar cepat dipanggil di jutaan *leaf node*:
 
@@ -46,7 +77,7 @@ Gabungkan beberapa sinyal ringan agar cepat dipanggil di jutaan *leaf node*:
 
 ---
 
-## 3. Penilaian Kualitas Langkah Puzzle (`MoveQualityGrader`)
+## 4. Penilaian Kualitas Langkah Puzzle (`MoveQualityGrader`)
 
 Digunakan untuk memberi umpan balik apakah langkah pemain akurat atau blunder:
 
@@ -72,14 +103,14 @@ Jangan langsung mengurangi angka `100_000` secara mentah dengan angka biasa tanp
 
 ---
 
-## 4. Jebakan Umum (*Common Pitfalls*)
+## 5. Jebakan Umum (*Common Pitfalls*)
 - **Evaluasi tidak simetris**: kalau `evaluate(initialBoard, WHITE) != 0`, berarti ada tabel PST yang salah arah baris (`row 0` tertukar dengan `row 7`)! Pastikan di repo ini `row 0 = rank 8` (sisi Hitam) dan `row 7 = rank 1` (sisi Putih).
 - **Evaluasi terlalu lambat**: hindari memanggil `board.getLegalMoves()` penuh di setiap leaf node hanya untuk menghitung mobilitas; manfaatkan `AttackGraph` atau hitung cepat per bidak.
 - **Lupa perspektif sudut pandang**: pastikan `evaluate(board, BLACK) == -evaluate(board, WHITE)`.
 
 ---
 
-## 5. Checklist Kontrak (`BoardEvaluator`, `MoveQualityGrader`)
+## 6. Checklist Kontrak (`BoardEvaluator`, `MoveQualityGrader`)
 - [ ] `evaluate(board, WHITE) == -evaluate(board, BLACK)` selalu berlaku (*zero-sum symmetry*).
 - [ ] Posisi awal mengembalikan `0`.
 - [ ] PST untuk semua 6 bidak + mirroring Hitam sudah terverifikasi (`row 0 = rank 8`, `row 7 = rank 1`).

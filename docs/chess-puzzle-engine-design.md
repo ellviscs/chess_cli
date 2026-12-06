@@ -269,3 +269,12 @@ public interface ChessSearchEngine {
    - `feat/engine-ordering` (Tim 3 — `★★☆☆☆`)
    - `feat/engine-search` (Tim 4 — `★★★★★`, dapat diuji lebih awal dengan evaluator & orderer stub)
 3. **Benchmark & Integrasi**: Buat 1 test integrasi yang membandingkan metrik `nodesVisited`, `alphaBetaCutoffs`, `transpositionHits`, dan `elapsedMs` (dengan vs tanpa Move Ordering & Transposition Table).
+
+---
+
+## 5. Panduan Belajar Per Modul
+- **Tim 1 (Graph & Transposition DAG)**: [graph.md](./graph.md)
+- **Tim 2 (Position Evaluator & Move Grader)**: [evaluation.md](./evaluation.md)
+- **Tim 3 (Sort & Move Ordering)**: [sort.md](./sort.md)
+- **Tim 4 (Tree & Game Tree Search)**: [tree.md](./tree.md)
+

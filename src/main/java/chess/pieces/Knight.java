@@ -1,12 +1,27 @@
 package chess.pieces;
 
 import chess.model.Color;
+import chess.model.PieceType;
 import chess.model.Position;
 
 public class Knight extends Piece {
 
     public Knight(Color color) {
         super(color);
+    }
+
+    protected Knight(Color color, boolean hasMoved) {
+        super(color, hasMoved);
+    }
+
+    @Override
+    public PieceType getType() {
+        return PieceType.KNIGHT;
+    }
+
+    @Override
+    public Piece copy() {
+        return new Knight(color, hasMoved());
     }
 
     @Override

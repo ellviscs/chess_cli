@@ -1,6 +1,6 @@
-package chess;
+package chess.ui;
 
-import chess.pieces.*;
+import chess.pieces.Piece;
 
 public final class PieceArt {
 
@@ -109,21 +109,13 @@ public final class PieceArt {
             String[] bishop,
             String[] knight,
             String[] pawn) {
-        if (piece instanceof King) {
-            return king;
-        }
-        if (piece instanceof Queen) {
-            return queen;
-        }
-        if (piece instanceof Rook) {
-            return rook;
-        }
-        if (piece instanceof Bishop) {
-            return bishop;
-        }
-        if (piece instanceof Knight) {
-            return knight;
-        }
-        return pawn;
+        return switch (piece.getType()) {
+            case KING -> king;
+            case QUEEN -> queen;
+            case ROOK -> rook;
+            case BISHOP -> bishop;
+            case KNIGHT -> knight;
+            case PAWN -> pawn;
+        };
     }
 }

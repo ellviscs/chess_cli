@@ -4,6 +4,8 @@ import chess.model.Color;
 import chess.model.Move;
 import chess.model.Position;
 import chess.pieces.*;
+import chess.ui.BoardRenderer;
+import chess.ui.PieceArt;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

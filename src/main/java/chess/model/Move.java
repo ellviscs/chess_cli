@@ -53,4 +53,13 @@ public record Move(Position from, Position to, Character promotion) {
 
         return Optional.of(new Move(from.get(), to.get(), promotion));
     }
+
+    public boolean isPromotion() {
+        return promotion != null;
+    }
+
+    public String toUci() {
+        return from.toNotation() + to.toNotation()
+                + (promotion == null ? "" : String.valueOf(Character.toLowerCase(promotion)));
+    }
 }

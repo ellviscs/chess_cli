@@ -9,6 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
+/**
+ * Merender papan catur, panel informasi, warna terminal, dan ukuran tata letak
+ * berdasarkan ukuran terminal saat ini.
+ */
 public final class BoardRenderer {
 
     private static final String LIGHT_SQUARE_BG = "\u001B[48;5;108m";
@@ -32,6 +36,20 @@ public final class BoardRenderer {
     private static final String CLEAR_SCREEN = "\u001B[2J\u001B[H";
     private static final Pattern ANSI_PATTERN = Pattern.compile("\u001B\\[[0-9;]*m");
 
+    /**
+     * Menyimpan ukuran elemen tampilan papan dan panel berdasarkan luas terminal.
+     *
+     * @param cellWidth lebar satu kotak papan
+     * @param cellHeight tinggi satu kotak papan
+     * @param rankPrefixWidth lebar area angka baris di sebelah kiri papan
+     * @param boardWidth lebar keseluruhan papan termasuk label baris
+     * @param gapWidth jarak antara papan dan panel informasi
+     * @param panelInnerWidth lebar isi panel informasi
+     * @param stacked apakah papan dan panel ditampilkan vertikal
+     * @param totalWidth lebar total konten yang dirender
+     * @param leftMargin jarak tengah horizontal dari tepi terminal
+     * @param topMargin jarak tengah vertikal dari tepi terminal
+     */
     public record Layout(
             int cellWidth,
             int cellHeight,
@@ -45,9 +63,21 @@ public final class BoardRenderer {
             int topMargin) {
     }
 
+    /**
+     * Mencegah class utilitas ini dibuat sebagai objek.
+     */
     private BoardRenderer() {
     }
 
+    /**
+     * Menghitung tata letak tampilan berdasarkan ukuran terminal.
+     * Ukuran terminal yang kecil menghasilkan papan yang lebih ringkas atau
+     * menampilkan papan dan panel secara bertumpuk.
+     *
+     * @param rawWidth lebar terminal
+     * @param rawHeight tinggi terminal
+     * @return ukuran dan margin yang digunakan oleh fungsi render
+     */
     public static Layout computeLayout(int rawWidth, int rawHeight) {
         int termWidth = rawWidth > 0 ? rawWidth : 80;
         int termHeight = rawHeight > 0 ? rawHeight : 24;
@@ -121,6 +151,16 @@ public final class BoardRenderer {
                 topMargin);
     }
 
+    /**
+     * Merender papan menggunakan ukuran terminal default 80 x 24.
+     *
+     * @param board papan yang akan ditampilkan
+     * @param perspective sisi pandang Putih atau Hitam
+     * @param statusMessage pesan status di bagian bawah layar
+     * @param isError apakah pesan status merupakan pesan error
+     * @param clearScreen apakah layar terminal harus dibersihkan sebelum render
+     * @return teks ANSI yang berisi tampilan papan lengkap
+     */
     public static String render(
             Board board,
             Color perspective,
@@ -130,6 +170,10 @@ public final class BoardRenderer {
         return render(board, perspective, statusMessage, isError, clearScreen, 80, 24);
     }
 
+    /**
+     * Merender seluruh tampilan papan, termasuk header, papan, panel informasi,
+     * pesan status, warna ANSI, dan pemusatan pada ukuran terminal tertentu.
+     */
     public static String render(
             Board board,
             Color perspective,
@@ -150,7 +194,7 @@ public final class BoardRenderer {
             }
         }
 
-        // Top header box
+        // Kotak header paling atas
         out.append(margin).append(BORDER_FG).append("╭").append("─".repeat(headerInnerWidth)).append("╮").append(ANSI_RESET).append('\n');
         String title = HEADER_FG + " ♔ CHESS CLI" + ANSI_RESET
                 + MUTED_FG + "  •  SAN: e4, Nf3, O-O  •  Tab: autocomplete" + ANSI_RESET;
@@ -196,6 +240,10 @@ public final class BoardRenderer {
         return out.toString();
     }
 
+    /**
+     * Membuat baris teks untuk kolom papan catur. Urutan baris dan kolom dibalik
+     * ketika perspektif pemain adalah Hitam.
+     */
     private static List<String> buildBoardColumn(Board board, Color perspective, Layout layout) {
         List<String> lines = new ArrayList<>();
         boolean whiteView = perspective == Color.WHITE;
@@ -267,6 +315,10 @@ public final class BoardRenderer {
         return lines;
     }
 
+    /**
+     * Menentukan warna latar kotak berdasarkan pola papan, langkah terakhir,
+     * dan posisi raja yang sedang check.
+     */
     private static String resolveSquareBackground(
             Position pos,
             Move lastMove,
@@ -284,6 +336,10 @@ public final class BoardRenderer {
         return isLight ? LIGHT_SQUARE_BG : DARK_SQUARE_BG;
     }
 
+    /**
+     * Membuat panel samping yang berisi giliran, status permainan, jumlah buah
+     * tertangkap, material, riwayat langkah, dan petunjuk kontrol.
+     */
     private static List<String> buildInfoPanel(
             Board board,
             Color perspective,
@@ -293,7 +349,7 @@ public final class BoardRenderer {
         List<String> lines = new ArrayList<>();
         lines.add(BORDER_FG + "╭" + "─".repeat(innerWidth) + "╮" + ANSI_RESET);
 
-        // Turn & game state
+        // Giliran dan status permainan
         String stateBadge = "";
         if (board.isCheckmate(perspective)) {
             stateBadge = "  " + ERROR_FG + "CHECKMATE!" + ANSI_RESET;
@@ -305,7 +361,7 @@ public final class BoardRenderer {
         String turnLine = " Turn: " + HEADER_FG + perspective.displayName() + ANSI_RESET + stateBadge;
         lines.add(frameLine(turnLine, innerWidth));
 
-        // Captured pieces & material balance
+        // Buah tertangkap dan selisih material
         int balance = board.getMaterialBalance(Color.WHITE);
         String whiteAdv = balance > 0 ? " (+" + balance + ")" : "";
         String blackAdv = balance < 0 ? " (+" + (-balance) + ")" : "";
@@ -319,7 +375,7 @@ public final class BoardRenderer {
                         + ACCENT_FG + blackAdv + ANSI_RESET,
                 innerWidth));
 
-        // Move history section
+        // Bagian riwayat langkah
         lines.add(BORDER_FG + "├─ Move History " + "─".repeat(Math.max(1, innerWidth - 15)) + "┤" + ANSI_RESET);
 
         boolean showControls = targetHeight >= 16;
@@ -342,6 +398,11 @@ public final class BoardRenderer {
         return lines;
     }
 
+    /**
+     * Mengubah daftar riwayat langkah menjadi baris bernomor per pasangan
+     * langkah Putih dan Hitam. Hanya riwayat terakhir yang ditampilkan jika
+     * jumlah langkah melebihi tinggi panel.
+     */
     private static List<String> formatMoveHistoryRows(List<String> history, int maxRows) {
         List<String> rows = new ArrayList<>();
         if (history.isEmpty()) {
@@ -367,6 +428,10 @@ public final class BoardRenderer {
         return rows;
     }
 
+    /**
+     * Mengubah daftar buah tertangkap menjadi simbol yang dipisahkan spasi.
+     * Tampilan dibatasi agar tidak melampaui ukuran panel.
+     */
     private static String formatCaptured(List<Piece> captured, int maxCount) {
         if (captured.isEmpty()) {
             return MUTED_FG + "-" + ANSI_RESET;
@@ -387,17 +452,27 @@ public final class BoardRenderer {
         return sb.toString();
     }
 
+    /**
+     * Membungkus satu baris konten di antara garis tepi panel.
+     */
     private static String frameLine(String content, int innerWidth) {
         return BORDER_FG + "│" + ANSI_RESET
                 + padRightVisible(truncateVisible(content, innerWidth), innerWidth)
                 + BORDER_FG + "│" + ANSI_RESET;
     }
 
+    /**
+     * Menghitung panjang teks yang benar-benar terlihat, tanpa kode warna ANSI
+     * dan karakter penambah lebar simbol tertentu.
+     */
     static int visibleLength(String text) {
         String clean = ANSI_PATTERN.matcher(text).replaceAll("").replace("\uFE0E", "");
         return clean.length();
     }
 
+    /**
+     * Menambahkan spasi di kanan teks sampai mencapai lebar terlihat yang diminta.
+     */
     private static String padRightVisible(String text, int targetWidth) {
         int len = visibleLength(text);
         if (len >= targetWidth) {
@@ -406,6 +481,11 @@ public final class BoardRenderer {
         return text + " ".repeat(targetWidth - len);
     }
 
+    /**
+     * Memotong teks berdasarkan panjang terlihat agar tidak melampaui lebar
+     * maksimum terminal. Kode ANSI dipertahankan agar warna tetap berfungsi,
+     * dan hasil dipotong diberi tanda elipsis.
+     */
     private static String truncateVisible(String text, int maxVisible) {
         if (visibleLength(text) <= maxVisible) {
             return text;

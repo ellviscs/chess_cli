@@ -1,12 +1,27 @@
 package chess.pieces;
 
 import chess.model.Color;
+import chess.model.PieceType;
 import chess.model.Position;
 
 public class Rook extends Piece {
 
     public Rook(Color color) {
         super(color);
+    }
+
+    protected Rook(Color color, boolean hasMoved) {
+        super(color, hasMoved);
+    }
+
+    @Override
+    public PieceType getType() {
+        return PieceType.ROOK;
+    }
+
+    @Override
+    public Piece copy() {
+        return new Rook(color, hasMoved());
     }
 
     @Override

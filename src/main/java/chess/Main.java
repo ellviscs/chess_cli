@@ -1,7 +1,9 @@
 package chess;
 
 import chess.model.Color;
+import chess.model.GameStatus;
 import chess.model.Move;
+import chess.ui.BoardRenderer;
 import org.jline.reader.Candidate;
 import org.jline.reader.Completer;
 import org.jline.reader.EndOfFileException;
@@ -53,8 +55,9 @@ public class Main {
 
             while (true) {
                 Color currentTurn = turnHolder[0];
-                boolean checkmate = board.isCheckmate(currentTurn);
-                boolean stalemate = board.isStalemate(currentTurn);
+                GameStatus status = board.getGameStatus(currentTurn);
+                boolean checkmate = status == GameStatus.CHECKMATE;
+                boolean stalemate = status == GameStatus.STALEMATE;
 
                 if (checkmate) {
                     statusMessage = "Checkmate! " + currentTurn.opposite().displayName() + " wins.";

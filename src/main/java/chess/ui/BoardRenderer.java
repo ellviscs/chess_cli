@@ -1,5 +1,6 @@
-package chess;
+package chess.ui;
 
+import chess.Board;
 import chess.model.Color;
 import chess.model.Move;
 import chess.model.Position;
@@ -228,7 +229,7 @@ public final class BoardRenderer {
 
                 for (int displayCol = 0; displayCol < 8; displayCol++) {
                     int col = whiteView ? displayCol : 7 - displayCol;
-                    Position pos = new Position(row, col);
+                    Position pos = Position.of(row, col);
                     String bg = resolveSquareBackground(pos, lastMove, checkedKing, opponentCheckedKing);
 
                     Piece piece = board.getPiece(pos);
@@ -295,12 +296,11 @@ public final class BoardRenderer {
 
         // Turn & game state
         String stateBadge = "";
-        if (board.isCheckmate(perspective)) {
-            stateBadge = "  " + ERROR_FG + "CHECKMATE!" + ANSI_RESET;
-        } else if (board.isStalemate(perspective)) {
-            stateBadge = "  " + ACCENT_FG + "STALEMATE" + ANSI_RESET;
-        } else if (board.isInCheck(perspective)) {
-            stateBadge = "  " + ERROR_FG + "CHECK!" + ANSI_RESET;
+        switch (board.getGameStatus(perspective)) {
+            case CHECKMATE -> stateBadge = "  " + ERROR_FG + "CHECKMATE!" + ANSI_RESET;
+            case STALEMATE -> stateBadge = "  " + ACCENT_FG + "STALEMATE" + ANSI_RESET;
+            case CHECK -> stateBadge = "  " + ERROR_FG + "CHECK!" + ANSI_RESET;
+            case ONGOING -> { }
         }
         String turnLine = " Turn: " + HEADER_FG + perspective.displayName() + ANSI_RESET + stateBadge;
         lines.add(frameLine(turnLine, innerWidth));
@@ -393,7 +393,7 @@ public final class BoardRenderer {
                 + BORDER_FG + "│" + ANSI_RESET;
     }
 
-    static int visibleLength(String text) {
+    public static int visibleLength(String text) {
         String clean = ANSI_PATTERN.matcher(text).replaceAll("").replace("\uFE0E", "");
         return clean.length();
     }

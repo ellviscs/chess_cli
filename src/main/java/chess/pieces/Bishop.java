@@ -1,12 +1,27 @@
 package chess.pieces;
 
 import chess.model.Color;
+import chess.model.PieceType;
 import chess.model.Position;
 
 public class Bishop extends Piece {
 
     public Bishop(Color color) {
         super(color);
+    }
+
+    protected Bishop(Color color, boolean hasMoved) {
+        super(color, hasMoved);
+    }
+
+    @Override
+    public PieceType getType() {
+        return PieceType.BISHOP;
+    }
+
+    @Override
+    public Piece copy() {
+        return new Bishop(color, hasMoved());
     }
 
     @Override

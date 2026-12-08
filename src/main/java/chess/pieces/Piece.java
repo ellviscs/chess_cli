@@ -1,6 +1,7 @@
 package chess.pieces;
 
 import chess.model.Color;
+import chess.model.PieceType;
 import chess.model.Position;
 
 /**
@@ -14,12 +15,21 @@ public abstract class Piece {
         this.color = color;
     }
 
+    protected Piece(Color color, boolean hasMoved) {
+        this.color = color;
+        this.hasMoved = hasMoved;
+    }
+
     public boolean hasMoved() {
         return hasMoved;
     }
 
     public void markMoved() {
         this.hasMoved = true;
+    }
+
+    public void setHasMoved(boolean hasMoved) {
+        this.hasMoved = hasMoved;
     }
 
     public Color getColor() {
@@ -34,7 +44,17 @@ public abstract class Piece {
         return false;
     }
 
-    public abstract int getMaterialValue();
+    public int getMaterialValue() {
+        return getType().materialPoints();
+    }
+
+    public int getCentipawnValue() {
+        return getType().centipawnValue();
+    }
+
+    public abstract PieceType getType();
+
+    public abstract Piece copy();
 
     public abstract String getTypeCode();
 

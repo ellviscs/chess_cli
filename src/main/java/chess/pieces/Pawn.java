@@ -1,12 +1,27 @@
 package chess.pieces;
 
 import chess.model.Color;
+import chess.model.PieceType;
 import chess.model.Position;
 
 public class Pawn extends Piece {
 
     public Pawn(Color color) {
         super(color);
+    }
+
+    protected Pawn(Color color, boolean hasMoved) {
+        super(color, hasMoved);
+    }
+
+    @Override
+    public PieceType getType() {
+        return PieceType.PAWN;
+    }
+
+    @Override
+    public Piece copy() {
+        return new Pawn(color, hasMoved());
     }
 
     @Override

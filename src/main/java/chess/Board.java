@@ -13,10 +13,6 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Merepresentasikan papan catur berukuran 8 x 8 beserta proses pembacaan,
- * validasi, eksekusi langkah, konversi notasi, dan pengecekan kondisi permainan.
- */
 public class Board {
 
     private static final Pattern COORD_LOWER_PATTERN = Pattern.compile("^[a-h][1-8]\\s*[a-h][1-8]\\s*[qrbn]?$");
@@ -24,30 +20,15 @@ public class Board {
     private static final Pattern SAN_PIECE_PATTERN = Pattern.compile("^([KQRBNkqrn])([a-h])?([1-8])?(x)?([a-h][1-8])$");
     private static final Pattern SAN_PAWN_PATTERN = Pattern.compile("^([a-h])?(x)?([a-h][1-8])(?:=?([QRBNqrbn]))?$");
 
-    /**
-     * Menyimpan hasil pembacaan atau pencocokan langkah yang dimasukkan pemain.
-     *
-     * @param move  langkah yang berhasil dikenali, atau {@code null} jika gagal
-     * @param error penjelasan kegagalan, atau {@code null} jika berhasil
-     */
     public record MoveResolution(Move move, String error) {
-        /**
-         * Menunjukkan apakah langkah berhasil dikenali.
-         */
         public boolean isSuccess() {
             return move != null && error == null;
         }
 
-        /**
-         * Membuat hasil pencocokan langkah yang berhasil.
-         */
         public static MoveResolution ok(Move move) {
             return new MoveResolution(move, null);
         }
 
-        /**
-         * Membuat hasil pencocokan langkah yang gagal.
-         */
         public static MoveResolution error(String message) {
             return new MoveResolution(null, message);
         }
@@ -60,49 +41,28 @@ public class Board {
     private final List<Piece> capturedByBlack = new ArrayList<>();
     private final List<String> moveHistory = new ArrayList<>();
 
-    /**
-     * Membuat papan dan mengatur posisi awal catur standar.
-     */
     public Board() {
         resetBoard();
     }
 
-    /**
-     * Mengembalikan kotak target untuk tangkapan en passant, atau {@code null}.
-     */
     public Position getEnPassantTarget() {
         return enPassantTarget;
     }
 
-    /**
-     * Mengembalikan langkah terakhir yang dijalankan pada papan.
-     */
     public Move getLastMove() {
         return lastMove;
     }
 
-    /**
-     * Mengembalikan salinan tidak dapat diubah berisi buah yang ditangkap oleh
-     * warna yang diminta.
-     */
     public List<Piece> getCapturedPieces(Color capturer) {
         return capturer == Color.WHITE
                 ? List.copyOf(capturedByWhite)
                 : List.copyOf(capturedByBlack);
     }
 
-    /**
-     * Mengembalikan salinan tidak dapat diubah berisi riwayat langkah dalam
-     * notasi SAN.
-     */
     public List<String> getMoveHistory() {
         return List.copyOf(moveHistory);
     }
 
-    /**
-     * Menghitung selisih material antara warna yang diminta dengan lawannya.
-     * Nilai positif menguntungkan warna yang diminta.
-     */
     public int getMaterialBalance(Color color) {
         int balance = 0;
         for (int row = 0; row < 8; row++) {
@@ -121,9 +81,6 @@ public class Board {
         return balance;
     }
 
-    /**
-     * Menghapus seluruh buah dan mereset semua keadaan papan.
-     */
     public void clearBoard() {
         for (int row = 0; row < 8; row++) {
             for (int col = 0; col < 8; col++) {
@@ -137,11 +94,6 @@ public class Board {
         moveHistory.clear();
     }
 
-    /**
-     * Menempatkan sebuah buah pada posisi papan.
-     *
-     * @throws IllegalArgumentException jika posisi bernilai null atau di luar papan
-     */
     public void setPiece(Position pos, Piece piece) {
         if (pos == null || !pos.isValid()) {
             throw new IllegalArgumentException("Invalid board position: " + pos);
@@ -149,10 +101,6 @@ public class Board {
         board[pos.row()][pos.col()] = piece;
     }
 
-    /**
-     * Mengembalikan buah pada suatu posisi, atau {@code null} jika kotak kosong
-     * atau posisi tidak valid.
-     */
     public Piece getPiece(Position pos) {
         if (pos == null || !pos.isValid()) {
             return null;
@@ -160,9 +108,6 @@ public class Board {
         return board[pos.row()][pos.col()];
     }
 
-    /**
-     * Mengembalikan papan ke posisi awal standar setelah mengosongkan papan.
-     */
     public void resetBoard() {
         clearBoard();
         setupBackRank(0, Color.BLACK);
@@ -171,10 +116,6 @@ public class Board {
         setupBackRank(7, Color.WHITE);
     }
 
-    /**
-     * Menempatkan benteng, kuda, gajah, ratu, raja, gajah, kuda, dan benteng
-     * pada baris belakang yang diminta.
-     */
     private void setupBackRank(int row, Color color) {
         board[row][0] = new Rook(color);
         board[row][1] = new Knight(color);
@@ -186,26 +127,16 @@ public class Board {
         board[row][7] = new Rook(color);
     }
 
-    /**
-     * Mengisi baris yang diminta dengan delapan pion berwarna sesuai parameter.
-     */
     private void setupPawnRank(int row, Color color) {
         for (int col = 0; col < 8; col++) {
             board[row][col] = new Pawn(color);
         }
     }
 
-    /**
-     * Mencetak papan ke keluaran standar dari sisi perspektif pemain yang diminta.
-     */
     public void printBoard(Color perspective) {
         System.out.print(BoardRenderer.render(this, perspective, null, false, false));
     }
 
-    /**
-     * Mengenali masukan pemain dalam format koordinat, SAN, atau rokade,
-     * kemudian memvalidasi langkah untuk pemain yang sedang giliran.
-     */
     public MoveResolution resolveMove(String rawInput, Color currentTurn) {
         if (rawInput == null || rawInput.trim().isEmpty()) {
             return MoveResolution.error("Please enter a move.");
@@ -278,11 +209,6 @@ public class Board {
         return MoveResolution.error("Invalid format. Examples: e4, Nf3, Bxc4, exd5, O-O, e8=Q, or e2e4.");
     }
 
-    /**
-     * Mencari seluruh buah yang cocok dengan petunjuk SAN dan dapat menjalankan
-     * langkah tersebut secara legal. Satu hasil diterima; lebih dari satu hasil
-     * dilaporkan sebagai langkah yang ambigu.
-     */
     private MoveResolution resolveSanCandidates(
             Class<? extends Piece> pieceClass,
             Character fileHint,
@@ -345,10 +271,6 @@ public class Board {
         return MoveResolution.error("No legal move matches '" + originalInput + "'.");
     }
 
-    /**
-     * Mengubah langkah menjadi Short Algebraic Notation (SAN). Hasilnya dapat
-     * mencakup huruf buah, tangkapan, pembeda asal, promosi, dan rokade.
-     */
     public String toSan(Move move, Color moverColor) {
         Piece piece = getPiece(move.from());
         if (piece == null) {
@@ -379,10 +301,6 @@ public class Board {
         return pieceLetter + disambiguation + (isCapture ? "x" : "") + move.to().toNotation();
     }
 
-    /**
-     * Menentukan file, baris, atau koordinat penuh yang dibutuhkan untuk
-     * membedakan langkah SAN antara beberapa buah sejenis.
-     */
     private String computeDisambiguation(Piece piece, Position from, Position to, Color moverColor) {
         List<Position> otherOrigins = new ArrayList<>();
         for (int row = 0; row < 8; row++) {
@@ -424,10 +342,6 @@ public class Board {
         return from.toNotation();
     }
 
-    /**
-     * Membuat seluruh langkah legal untuk satu warna dan mengubahnya ke SAN.
-     * Langkah promosi direpresentasikan untuk setiap jenis buah pilihan.
-     */
     public List<String> getLegalSanMoves(Color color) {
         Set<String> sanMoves = new TreeSet<>();
         char[] promoOptions = {'q', 'r', 'b', 'n'};
@@ -459,12 +373,6 @@ public class Board {
         return new ArrayList<>(sanMoves);
     }
 
-    /**
-     * Memvalidasi sebuah langkah tanpa mengubah papan.
-     *
-     * @return Optional kosong jika langkah legal, atau pesan yang menjelaskan
-     *         mengapa langkah tidak legal
-     */
     public Optional<String> validateMove(Move move, Color currentTurn) {
         if (move == null || move.from() == null || move.to() == null
                 || !move.from().isValid() || !move.to().isValid()) {
@@ -521,10 +429,6 @@ public class Board {
         return Optional.empty();
     }
 
-    /**
-     * Memeriksa apakah setiap kotak di antara dua posisi kosong.
-     * Kotak asal dan kotak tujuan tidak diperiksa.
-     */
     public boolean isPathClear(Position from, Position to) {
         int stepRow = Integer.signum(to.row() - from.row());
         int stepCol = Integer.signum(to.col() - from.col());
@@ -543,11 +447,6 @@ public class Board {
         return true;
     }
 
-    /**
-     * Memeriksa apakah suatu kotak diserang oleh sekurang-kurangnya satu buah
-     * berwarna tertentu. Pion menyerang secara diagonal, sedangkan buah lain
-     * mengikuti pola gerakannya.
-     */
     public boolean isSquareAttacked(Position target, Color byColor) {
         if (target == null || !target.isValid()) {
             return false;
@@ -579,9 +478,6 @@ public class Board {
         return false;
     }
 
-    /**
-     * Memeriksa apakah raja dari warna yang diminta sedang dalam keadaan check.
-     */
     public boolean isInCheck(Color color) {
         Position kingPos = findKingPosition(color);
         if (kingPos == null) {
@@ -590,9 +486,6 @@ public class Board {
         return isSquareAttacked(kingPos, color.opposite());
     }
 
-    /**
-     * Mencari papan dan mengembalikan posisi raja dari warna yang diminta.
-     */
     public Position findKingPosition(Color color) {
         for (int row = 0; row < 8; row++) {
             for (int col = 0; col < 8; col++) {
@@ -605,10 +498,6 @@ public class Board {
         return null;
     }
 
-    /**
-     * Memeriksa apakah langkah pion merupakan tangkapan en passant yang sah
-     * berdasarkan target en passant dan posisi pion yang bersebelahan.
-     */
     private boolean isEnPassantCapture(Move move, Piece movingPiece) {
         if (!(movingPiece instanceof Pawn) || enPassantTarget == null || !move.to().equals(enPassantTarget)) {
             return false;
@@ -621,11 +510,6 @@ public class Board {
         return captured instanceof Pawn && captured.getColor() != movingPiece.getColor();
     }
 
-    /**
-     * Menjalankan langkah secara sementara untuk memastikan langkah tersebut
-     * tidak membuat raja pemain yang bergerak menjadi check. Papan dikembalikan
-     * ke keadaan semula sebelum method berakhir.
-     */
     private boolean leavesKingInCheck(Move move, Color moverColor) {
         Piece movingPiece = getPiece(move.from());
         Piece capturedPiece = getPiece(move.to());
@@ -649,20 +533,12 @@ public class Board {
         }
     }
 
-    /**
-     * Mendeteksi apakah langkah merupakan usaha rokade dengan memindahkan raja
-     * dua kotak secara horizontal.
-     */
     private boolean isCastlingAttempt(Move move, Piece piece) {
         return piece instanceof King
                 && move.from().row() == move.to().row()
                 && Math.abs(move.to().col() - move.from().col()) == 2;
     }
 
-    /**
-     * Memvalidasi rokade dengan memeriksa posisi raja dan benteng, status sudah
-     * bergerak atau belum, jalur kosong, serta serangan pada kotak yang dilalui.
-     */
     private Optional<String> validateCastling(Move move, Piece king, Color currentTurn) {
         int homeRow = currentTurn == Color.WHITE ? 7 : 0;
         if (move.from().row() != homeRow || move.from().col() != 4 || king.hasMoved()) {
@@ -696,10 +572,6 @@ public class Board {
         return Optional.empty();
     }
 
-    /**
-     * Memeriksa apakah pion milik pemain yang sedang giliran bergerak menuju
-     * baris promosi.
-     */
     public boolean isPromotionMove(Move move, Color currentTurn) {
         if (move == null || move.from() == null || move.to() == null
                 || !move.from().isValid() || !move.to().isValid()) {
@@ -711,13 +583,6 @@ public class Board {
                 && move.to().row() == pawn.getPromotionRow();
     }
 
-    /**
-     * Memvalidasi dan menjalankan sebuah langkah, lalu memperbarui papan,
-     * daftar buah tertangkap, keadaan en passant, riwayat langkah, dan keadaan
-     * langkah khusus.
-     *
-     * @return Optional kosong jika berhasil, atau pesan error hasil validasi
-     */
     public Optional<String> makeMove(Move move, Color currentTurn) {
         Optional<String> error = validateMove(move, currentTurn);
         if (error.isPresent()) {
@@ -783,10 +648,6 @@ public class Board {
         return Optional.empty();
     }
 
-    /**
-     * Membuat buah hasil promosi berdasarkan kode pilihan pada langkah.
-     * Jika kode tidak ada atau tidak dikenali, buah promosi menjadi ratu.
-     */
     private Piece createPromotedPiece(Color color, Character promotionCode) {
         char code = promotionCode == null ? 'q' : Character.toLowerCase(promotionCode);
         return switch (code) {
@@ -797,10 +658,6 @@ public class Board {
         };
     }
 
-    /**
-     * Memeriksa apakah warna yang diminta memiliki sekurang-kurangnya satu
-     * langkah yang legal.
-     */
     public boolean hasAnyLegalMove(Color color) {
         for (int fromRow = 0; fromRow < 8; fromRow++) {
             for (int fromCol = 0; fromCol < 8; fromCol++) {
@@ -822,18 +679,10 @@ public class Board {
         return false;
     }
 
-    /**
-     * Memeriksa apakah warna yang diminta mengalami skakmat: rajanya dalam check
-     * dan tidak memiliki langkah legal.
-     */
     public boolean isCheckmate(Color color) {
         return isInCheck(color) && !hasAnyLegalMove(color);
     }
 
-    /**
-     * Memeriksa apakah warna yang diminta mengalami stalemate: rajanya tidak
-     * dalam check tetapi tidak memiliki langkah legal.
-     */
     public boolean isStalemate(Color color) {
         return !isInCheck(color) && !hasAnyLegalMove(color);
     }

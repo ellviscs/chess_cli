@@ -19,10 +19,27 @@ import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+/**
+ * Titik masuk aplikasi terminal chess CLI.
+ *
+ * <p>Class ini mengatur terminal JLine, giliran pemain, perintah pengguna,
+ * pengecekan akhir permainan, dan interaksi untuk promosi pion.</p>
+ */
 public class Main {
 
+    /** Daftar perintah yang ditampilkan sebagai saran pelengkapan otomatis. */
     private static final List<String> COMMANDS = List.of("help", "new", "reset", "resign", "quit", "exit");
 
+    /**
+     * Memulai permainan catur interaktif pada terminal.
+     *
+     * <p>Method ini membuat papan dan pembaca input JLine, kemudian terus
+     * merender papan, membaca langkah pengguna, memvalidasinya, dan mengganti
+     * giliran sampai permainan berakhir atau pemain keluar.</p>
+     *
+     * @param args argumen baris perintah yang diterima aplikasi
+     * @throws IOException jika proses terminal atau keluaran terminal gagal
+     */
     public static void main(String[] args) throws IOException {
         boolean interactive = System.console() != null;
         if (!interactive) {
@@ -38,6 +55,10 @@ public class Main {
                 ? TerminalBuilder.builder().system(true).build()
                 : TerminalBuilder.builder().system(false).streams(System.in, System.out).dumb(true).build()) {
 
+            /*
+             * Completer menambahkan seluruh langkah SAN yang legal dan daftar
+             * perintah sebagai saran saat pengguna menekan Tab.
+             */
             Completer completer = (reader, line, candidates) -> {
                 for (String san : board.getLegalSanMoves(turnHolder[0])) {
                     candidates.add(new Candidate(san));
@@ -47,6 +68,10 @@ public class Main {
                 }
             };
 
+            /*
+             * LineReader menghubungkan terminal JLine dengan pelengkapan otomatis
+             * dan mencegah ekspansi event khusus shell pada input pengguna.
+             */
             LineReader reader = LineReaderBuilder.builder()
                     .terminal(terminal)
                     .completer(completer)
@@ -59,6 +84,7 @@ public class Main {
                 boolean checkmate = status == GameStatus.CHECKMATE;
                 boolean stalemate = status == GameStatus.STALEMATE;
 
+                // Ubah pesan status menjadi skakmat atau remis berdasarkan kondisi papan.
                 if (checkmate) {
                     statusMessage = "Checkmate! " + currentTurn.opposite().displayName() + " wins.";
                     statusIsError = false;
@@ -80,6 +106,7 @@ public class Main {
                     break;
                 }
 
+                // Baca masukan langkah atau perintah dari pemain yang sedang giliran.
                 String rawInput;
                 try {
                     rawInput = reader.readLine(promptIndent + currentTurn.displayName() + " to move > ");
@@ -98,17 +125,20 @@ public class Main {
                 }
 
                 String command = trimmed.toLowerCase();
+                // Perintah quit dan exit langsung mengakhiri permainan.
                 if (command.equals("quit") || command.equals("exit")) {
                     terminal.writer().println("Game exited.");
                     terminal.flush();
                     break;
                 }
+                // Resign memberikan kemenangan kepada pemain lawan.
                 if (command.equals("resign")) {
                     terminal.writer().println(currentTurn.displayName() + " resigns. "
                             + currentTurn.opposite().displayName() + " wins!");
                     terminal.flush();
                     break;
                 }
+                // new atau reset mengembalikan papan ke posisi awal.
                 if (command.equals("new") || command.equals("reset")) {
                     board.resetBoard();
                     turnHolder[0] = Color.WHITE;
@@ -116,6 +146,7 @@ public class Main {
                     statusIsError = false;
                     continue;
                 }
+                // help mengganti pesan status dengan daftar format dan perintah.
                 if (command.equals("help")) {
                     statusMessage = "SAN: e4, Nf3, Bxc4, exd5, Nbd2, e8=Q, O-O | Coords: e2e4 | Cmds: new, resign, quit";
                     statusIsError = false;
@@ -148,11 +179,24 @@ public class Main {
                 String prefix = currentTurn == Color.WHITE ? moveNum + ". " : moveNum + "... ";
                 statusMessage = "Last move: " + prefix + lastSan;
                 statusIsError = false;
+                // Pindahkan giliran ke warna lawan setelah langkah valid dijalankan.
                 turnHolder[0] = currentTurn.opposite();
             }
         }
     }
 
+    /**
+     * Meminta pemain memilih buah promosi ketika pion mencapai baris terakhir.
+     *
+     * <p>Input yang diterima adalah Q, R, B, atau N. Input kosong, interupsi,
+     * atau EOF menggunakan pilihan default ratu. Input lain akan ditolak dan
+     * pengguna diminta memasukkan pilihan kembali.</p>
+     *
+     * @param reader pembaca input JLine
+     * @param terminal terminal tempat pesan ditampilkan
+     * @param promptIndent spasi kiri agar prompt mengikuti margin papan
+     * @return huruf pilihan promosi dalam bentuk huruf kecil
+     */
     private static char promptPromotion(LineReader reader, Terminal terminal, String promptIndent) {
         while (true) {
             String input;

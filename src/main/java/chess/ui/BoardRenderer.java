@@ -461,15 +461,11 @@ public final class BoardRenderer {
                 + BORDER_FG + "│" + ANSI_RESET;
     }
 
-<<<<<<< HEAD:src/main/java/chess/BoardRenderer.java
     /**
      * Menghitung panjang teks yang benar-benar terlihat, tanpa kode warna ANSI
      * dan karakter penambah lebar simbol tertentu.
      */
-    static int visibleLength(String text) {
-=======
     public static int visibleLength(String text) {
->>>>>>> 339b03141e818bbc28c7caa0e1455f535558a52f:src/main/java/chess/ui/BoardRenderer.java
         String clean = ANSI_PATTERN.matcher(text).replaceAll("").replace("\uFE0E", "");
         return clean.length();
     }

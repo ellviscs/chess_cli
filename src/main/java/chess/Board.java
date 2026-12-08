@@ -1,9 +1,14 @@
 package chess;
 
 import chess.model.Color;
+import chess.model.GameStatus;
 import chess.model.Move;
+import chess.model.MoveUndo;
 import chess.model.Position;
+import chess.notation.FenCodec;
 import chess.pieces.*;
+import chess.rules.MoveGenerator;
+import chess.ui.BoardRenderer;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -108,12 +113,120 @@ public class Board {
         return board[pos.row()][pos.col()];
     }
 
+    public Piece getPiece(int row, int col) {
+        if (row < 0 || row >= 8 || col < 0 || col >= 8) {
+            return null;
+        }
+        return board[row][col];
+    }
+
     public void resetBoard() {
         clearBoard();
         setupBackRank(0, Color.BLACK);
         setupPawnRank(1, Color.BLACK);
         setupPawnRank(6, Color.WHITE);
         setupBackRank(7, Color.WHITE);
+    }
+
+    public void setEnPassantTarget(Position target) {
+        enPassantTarget = target;
+    }
+
+    public static FenCodec.FenPosition fromFen(String fen) {
+        return FenCodec.parse(fen);
+    }
+
+    public String toFen(Color sideToMove) {
+        return FenCodec.toFen(this, sideToMove);
+    }
+
+    public Board copy() {
+        Board copy = new Board();
+        copy.clearBoard();
+        for (int row = 0; row < 8; row++) {
+            for (int col = 0; col < 8; col++) {
+                Piece piece = board[row][col];
+                if (piece != null) {
+                    Piece copiedPiece = piece.copy();
+                    copiedPiece.setHasMoved(piece.hasMoved());
+                    copy.board[row][col] = copiedPiece;
+                }
+            }
+        }
+        copy.enPassantTarget = enPassantTarget;
+        copy.lastMove = lastMove;
+        copy.capturedByWhite.addAll(capturedByWhite.stream().map(Piece::copy).toList());
+        copy.capturedByBlack.addAll(capturedByBlack.stream().map(Piece::copy).toList());
+        copy.moveHistory.addAll(moveHistory);
+        return copy;
+    }
+
+    public Board copyForSearch() {
+        return copy();
+    }
+
+    public List<Move> getLegalMoves(Color color) {
+        return MoveGenerator.generateLegalMoves(this, color);
+    }
+
+    public List<Move> getCaptureAndCheckMoves(Color color) {
+        return MoveGenerator.generateCaptureAndCheckMoves(this, color);
+    }
+
+    public boolean isLegalMove(Move move, Color color) {
+        return validateMove(move, color).isEmpty();
+    }
+
+    public boolean isCaptureMove(Move move) {
+        if (move == null) {
+            return false;
+        }
+        Piece movingPiece = getPiece(move.from());
+        return movingPiece != null
+                && (getPiece(move.to()) != null || isEnPassantCapture(move, movingPiece));
+    }
+
+    public boolean isEnPassantMove(Move move) {
+        if (move == null) {
+            return false;
+        }
+        Piece piece = getPiece(move.from());
+        return isEnPassantCapture(move, piece);
+    }
+
+    public boolean isCastlingMove(Move move) {
+        if (move == null) {
+            return false;
+        }
+        Piece piece = getPiece(move.from());
+        return piece != null && isCastlingAttempt(move, piece);
+    }
+
+    public boolean canCastleKingside(Color color) {
+        int homeRow = color == Color.WHITE ? 7 : 0;
+        Piece king = getPiece(homeRow, 4);
+        Piece rook = getPiece(homeRow, 7);
+        return king instanceof King && !king.hasMoved()
+                && rook instanceof Rook && !rook.hasMoved()
+                && rook.getColor() == color && king.getColor() == color;
+    }
+
+    public boolean canCastleQueenside(Color color) {
+        int homeRow = color == Color.WHITE ? 7 : 0;
+        Piece king = getPiece(homeRow, 4);
+        Piece rook = getPiece(homeRow, 0);
+        return king instanceof King && !king.hasMoved()
+                && rook instanceof Rook && !rook.hasMoved()
+                && rook.getColor() == color && king.getColor() == color;
+    }
+
+    public int getCastlingRightsMask() {
+        int mask = 0;
+        if (canCastleKingside(Color.WHITE)) mask |= 1;
+        if (canCastleQueenside(Color.WHITE)) mask |= 2;
+        if (canCastleKingside(Color.BLACK)) mask |= 4;
+        if (canCastleQueenside(Color.BLACK)) mask |= 8;
+        return mask;
     }
 
     private void setupBackRank(int row, Color color) {
@@ -510,7 +623,7 @@ public class Board {
         return captured instanceof Pawn && captured.getColor() != movingPiece.getColor();
     }
 
-    private boolean leavesKingInCheck(Move move, Color moverColor) {
+    public boolean leavesKingInCheck(Move move, Color moverColor) {
         Piece movingPiece = getPiece(move.from());
         Piece capturedPiece = getPiece(move.to());
         boolean enPassant = isEnPassantCapture(move, movingPiece);
@@ -658,6 +771,95 @@ public class Board {
         };
     }
 
+    public MoveUndo makeMoveFast(Move move, Color currentTurn) {
+        Piece movedPiece = getPiece(move.from());
+        boolean movedPieceHadMoved = movedPiece != null && movedPiece.hasMoved();
+        boolean enPassant = isEnPassantCapture(move, movedPiece);
+        Piece capturedPiece = enPassant
+                ? getPiece(move.from().row(), move.to().col())
+                : getPiece(move.to());
+        Position capturedSquare = enPassant
+                ? new Position(move.from().row(), move.to().col())
+                : move.to();
+
+        Piece castledRook = null;
+        boolean castledRookHadMoved = false;
+        Position rookFrom = null;
+        Position rookTo = null;
+        boolean castling = isCastlingAttempt(move, movedPiece);
+        if (castling) {
+            int homeRow = move.from().row();
+            boolean kingside = move.to().col() == 6;
+            rookFrom = new Position(homeRow, kingside ? 7 : 0);
+            rookTo = new Position(homeRow, kingside ? 5 : 3);
+            castledRook = getPiece(rookFrom);
+            castledRookHadMoved = castledRook != null && castledRook.hasMoved();
+        }
+
+        Position previousEnPassantTarget = enPassantTarget;
+        Move previousLastMove = lastMove;
+
+        board[move.to().row()][move.to().col()] = movedPiece;
+        board[move.from().row()][move.from().col()] = null;
+        if (movedPiece != null) {
+            movedPiece.markMoved();
+        }
+        if (enPassant) {
+            board[capturedSquare.row()][capturedSquare.col()] = null;
+        }
+        if (castling && castledRook != null) {
+            board[rookTo.row()][rookTo.col()] = castledRook;
+            board[rookFrom.row()][rookFrom.col()] = null;
+            castledRook.markMoved();
+        }
+        if (movedPiece instanceof Pawn pawn && move.to().row() == pawn.getPromotionRow()) {
+            board[move.to().row()][move.to().col()] = createPromotedPiece(currentTurn, move.promotion());
+        }
+        if (movedPiece instanceof Pawn && Math.abs(move.to().row() - move.from().row()) == 2) {
+            enPassantTarget = new Position((move.from().row() + move.to().row()) / 2, move.from().col());
+        } else {
+            enPassantTarget = null;
+        }
+        lastMove = move;
+
+        return new MoveUndo(
+                move,
+                movedPiece,
+                movedPieceHadMoved,
+                capturedPiece,
+                capturedSquare,
+                castledRook,
+                castledRookHadMoved,
+                rookFrom,
+                rookTo,
+                previousEnPassantTarget,
+                previousLastMove);
+    }
+
+    public void unmakeMove(MoveUndo undo) {
+        Move move = undo.move();
+        board[move.from().row()][move.from().col()] = undo.movedPiece();
+
+        boolean enPassant = undo.capturedSquare() != null
+                && !undo.capturedSquare().equals(move.to());
+        if (enPassant) {
+            board[move.to().row()][move.to().col()] = null;
+            board[undo.capturedSquare().row()][undo.capturedSquare().col()] = undo.capturedPiece();
+        } else {
+            board[move.to().row()][move.to().col()] = undo.capturedPiece();
+        }
+        if (undo.movedPiece() != null) {
+            undo.movedPiece().setHasMoved(undo.movedPieceHadMoved());
+        }
+        if (undo.castledRook() != null) {
+            board[undo.rookFrom().row()][undo.rookFrom().col()] = undo.castledRook();
+            board[undo.rookTo().row()][undo.rookTo().col()] = null;
+            undo.castledRook().setHasMoved(undo.castledRookHadMoved());
+        }
+        enPassantTarget = undo.previousEnPassantTarget();
+        lastMove = undo.previousLastMove();
+    }
+
     public boolean hasAnyLegalMove(Color color) {
         for (int fromRow = 0; fromRow < 8; fromRow++) {
             for (int fromCol = 0; fromCol < 8; fromCol++) {
@@ -685,5 +887,18 @@ public class Board {
 
     public boolean isStalemate(Color color) {
         return !isInCheck(color) && !hasAnyLegalMove(color);
+    }
+
+    public GameStatus getGameStatus(Color color) {
+        if (isCheckmate(color)) {
+            return GameStatus.CHECKMATE;
+        }
+        if (isStalemate(color)) {
+            return GameStatus.STALEMATE;
+        }
+        if (isInCheck(color)) {
+            return GameStatus.CHECK;
+        }
+        return GameStatus.ONGOING;
     }
 }

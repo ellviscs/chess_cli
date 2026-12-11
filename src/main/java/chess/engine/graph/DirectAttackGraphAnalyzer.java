@@ -8,7 +8,6 @@ import chess.model.PieceType;
 import chess.model.Position;
 import chess.pieces.Piece;
 
-import javax.swing.plaf.metal.MetalIconFactory;
 import java.util.*;
 
 public class DirectAttackGraphAnalyzer implements AttackGraphAnalyzer {

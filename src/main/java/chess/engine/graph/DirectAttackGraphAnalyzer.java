@@ -1,0 +1,235 @@
+package chess.engine.graph;
+
+import chess.Board;
+import chess.engine.api.AttackGraphAnalyzer;
+import chess.engine.model.AttackGraph;
+import chess.model.Color;
+import chess.model.PieceType;
+import chess.model.Position;
+import chess.pieces.Piece;
+
+import java.util.*;
+
+public class DirectAttackGraphAnalyzer implements AttackGraphAnalyzer {
+    private static final int BOARD_SIZE = 8;
+
+    private static final int[][] KNIGHT_DELTAS = {
+            {-2, -1}, {-2, 1}, {-1, -2}, {-1, 2},
+            {1, -2}, {1, 2}, {2, -1}, {2, 1}
+    };
+
+    private static final int[][] ORTHOGONAL_DIRS = {
+            {-1, 0}, {1, 0}, {0, -1}, {0, 1}
+    };
+
+    private static final int[][] DIAGONAL_DIRS = {
+            {-1, -1}, {-1, 1}, {1, -1}, {1, 1}
+    };
+
+    private static final int[][] WHITE_PAWN_DIRS = {
+            {-1, -1}, {-1, 1}
+    };
+
+    private static final int[][] BLACK_PAWN_DIRS = {
+            {1, -1}, {1, 1}
+    };
+
+    private static final int[][] ALL_DIRS = {
+            {-1, 0}, {1, 0}, {0, -1}, {0, 1},
+            {-1, -1}, {-1, 1}, {1, -1}, {1, 1}
+    };
+
+    /**
+     * This Method is used as a helper to generate attackedBy and defendedBy
+     */
+
+    private void generateAttackedAndDefended(Map<Position, Set<Position>> attacksFrom, Position from, Map<Position, Set<Position>> attackedBy, Board board, Map<Position, Set<Position>> defendedBy) {
+        Set<Position> targets = attacksFrom.get(from);
+        Piece attacker = board.getPiece(from);
+        for (Position target: targets) {
+            Piece targetPiece = board.getPiece(target);
+            if(targetPiece == null || targetPiece.getColor() != attacker.getColor()) {
+                if (!attackedBy.containsKey(target)) {
+                    attackedBy.put(target, new HashSet<>());
+                }
+                attackedBy.get(target).add(from);
+                continue;
+            }
+            if (!defendedBy.containsKey(target)) {
+                defendedBy.put(target, new HashSet<>());
+            }
+            defendedBy.get(target).add(from);
+        }
+    }
+
+    private void generateAttacksFrom(boolean oneStep, Map<Position, Set<Position>> attacksFrom, Position from, int[][] deltas, Board board) {
+        Set<Position> targets = new HashSet<>();
+        for (int[] d : deltas) {
+            int r = from.row() + d[0];
+            int c = from.col() + d[1];
+            if(oneStep) {
+                if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE) {
+                    targets.add(Position.of(r, c));
+                }
+            } else {
+                while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE) {
+                    targets.add(Position.of(r, c));
+                    if (board.getPiece(r, c) != null) {
+                        break;
+                    }
+                    r += d[0];
+                    c += d[1];
+                }
+            }
+        }
+        attacksFrom.put(from, targets);
+    }
+
+    private void detectPins(Board board, Position from, int[][] dirs, Set<Position> pinnedPieces) {
+        Piece attacker = board.getPiece(from);
+        for (int[] dir : dirs) {
+            Position candidate = null;
+            int r = from.row() + dir[0];
+            int c = from.col() + dir[1];
+            while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE) {
+                Piece current = board.getPiece(r, c);
+                if (current == null) {
+                    r += dir[0];
+                    c += dir[1];
+                    continue;
+                }
+                if (candidate == null) {
+                    if (current.getColor() == attacker.getColor() || current.getType() == PieceType.KING) break;
+                    candidate = Position.of(r, c);
+                    r += dir[0];
+                    c += dir[1];
+                    continue;
+                }
+
+                if (current.getColor() != attacker.getColor() && current.getType() == PieceType.KING) {
+                    pinnedPieces.add(candidate);
+                }
+                break;
+            }
+        }
+    }
+
+    private int exchangeValue(Piece p) {
+        if (p.getType() != PieceType.KING) return p.getCentipawnValue();
+        return 20_000;
+    }
+
+    @Override
+    public AttackGraph build(Board board) {
+        Map<Position, Set<Position>> attacksFrom = new HashMap<>();
+        Map<Position, Set<Position>> attackedBy = new HashMap<>();
+        Map<Position, Set<Position>> defendedBy = new HashMap<>();
+        Set<Position> pinnedPieces = new HashSet<>();
+        Set<Position> hangingPieces = new HashSet<>();
+        Map<Position, Set<Position>> forkTargets = new HashMap<>();
+
+        for (int row = 0; row < BOARD_SIZE; row++) {
+            for (int col = 0; col < BOARD_SIZE; col++) {
+                Piece piece = board.getPiece(row, col);
+                if (piece == null) continue;
+                Position from = Position.of(row, col);
+                switch (piece.getType()) {
+                    case PAWN -> {
+                        if (piece.getColor() == Color.WHITE) generateAttacksFrom(true, attacksFrom, from, WHITE_PAWN_DIRS, board);
+                        else generateAttacksFrom(true, attacksFrom, from, BLACK_PAWN_DIRS, board);
+                    }
+                    case KNIGHT -> generateAttacksFrom(true, attacksFrom, from, KNIGHT_DELTAS, board);
+                    case BISHOP -> generateAttacksFrom(false, attacksFrom, from, DIAGONAL_DIRS, board);
+                    case ROOK -> generateAttacksFrom(false, attacksFrom, from, ORTHOGONAL_DIRS, board);
+                    case QUEEN -> generateAttacksFrom(false, attacksFrom, from, ALL_DIRS, board);
+                    case KING -> generateAttacksFrom(true, attacksFrom, from, ALL_DIRS, board);
+                }
+                generateAttackedAndDefended(attacksFrom, from, attackedBy, board, defendedBy);
+            }
+        }
+
+        for (Position position : attacksFrom.keySet()) {
+            Piece piece = board.getPiece(position);
+            if (piece.getType() == PieceType.KING) continue;
+            Set<Position> attackers = attackedBy.getOrDefault(position, Set.of());
+            Set<Position> defenders = defendedBy.getOrDefault(position, Set.of());
+            if (attackers.isEmpty()) continue;
+            if (defenders.isEmpty()) {
+                hangingPieces.add(position);
+                continue;
+            }
+            for (Position attackerPos : attackers) {
+                if (exchangeValue(board.getPiece(attackerPos)) < exchangeValue(piece)) {
+                    hangingPieces.add(position);
+                    break;
+                }
+            }
+        }
+
+        for (Position position : attacksFrom.keySet()) {
+            Piece piece = board.getPiece(position);
+            switch (piece.getType()) {
+                case BISHOP -> detectPins(board, position, DIAGONAL_DIRS, pinnedPieces);
+                case ROOK -> detectPins(board, position, ORTHOGONAL_DIRS, pinnedPieces);
+                case QUEEN -> detectPins(board, position, ALL_DIRS, pinnedPieces);
+            }
+        }
+
+        for (Position from : attacksFrom.keySet()) {
+            Set<Position> valuableTargets = new HashSet<>();
+            Piece attacker = board.getPiece(from);
+            for (Position to : attacksFrom.get(from)) {
+                Piece victim = board.getPiece(to);
+                if (victim == null || victim.getColor() == attacker.getColor()) continue;
+                if (victim.getType() == PieceType.KING
+                        || exchangeValue(victim) > exchangeValue(attacker)
+                        || defendedBy.getOrDefault(to, Set.of()).isEmpty()
+                ) valuableTargets.add(to);
+            }
+            if (valuableTargets.size() >= 2) forkTargets.put(from, valuableTargets);
+        }
+
+        return new AttackGraph(attacksFrom, attackedBy, defendedBy, pinnedPieces, hangingPieces, forkTargets);
+    }
+
+    @Override
+    public int knightShortestPath(Position from, Position to) {
+        if (from == null || to == null || !from.isValid() || !to.isValid()) return -1;
+        if (from.equals(to)) return 0;
+        boolean[][] visited = new boolean[BOARD_SIZE][BOARD_SIZE];
+        Queue<Position> queue = new ArrayDeque<>();
+
+        visited[from.row()][from.col()] = true;
+        queue.add(from);
+        int steps = 0;
+
+        while (!queue.isEmpty()) {
+            int levelSize = queue.size();
+            steps++;
+            for (int i = 0; i < levelSize; i++) {
+                Position cur = queue.poll();
+                for (int[] delta : KNIGHT_DELTAS) {
+                    int r = cur.row() + delta[0];
+                    int c = cur.col() + delta[1];
+                    if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE || visited[r][c]) continue;
+                    Position next = Position.of(r, c);
+                    if (next.equals(to)) return steps;
+                    visited[r][c] = true;
+                    queue.add(next);
+                }
+            }
+        }
+        return -1;
+    }
+
+    @Override
+    public int kingZoneAttackWeight(AttackGraph graph, Board board, Color defender) {
+        // ...
+    }
+
+    @Override
+    public int staticExchangeEval(AttackGraph graph, Board board, Position targetSquare, Color attacker) {
+        // ...
+    }
+
+}

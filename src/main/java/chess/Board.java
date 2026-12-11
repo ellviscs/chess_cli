@@ -418,7 +418,7 @@ public class Board {
             }
         }
 
-        if (!piece.canJump() && !isPathClear(from, to)) {
+            if (!piece.canJump() && !isPathClear(from, to)) {
             return Optional.of("Path between " + from.toNotation() + " and " + to.toNotation() + " is blocked.");
         }
 

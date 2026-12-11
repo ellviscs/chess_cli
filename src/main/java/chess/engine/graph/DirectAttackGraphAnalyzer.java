@@ -194,7 +194,32 @@ public class DirectAttackGraphAnalyzer implements AttackGraphAnalyzer {
 
     @Override
     public int knightShortestPath(Position from, Position to) {
-        // ...
+        if (from == null || to == null || !from.isValid() || !to.isValid()) return -1;
+        if (from.equals(to)) return 0;
+        boolean[][] visited = new boolean[BOARD_SIZE][BOARD_SIZE];
+        Queue<Position> queue = new ArrayDeque<>();
+
+        visited[from.row()][from.col()] = true;
+        queue.add(from);
+        int steps = 0;
+
+        while (!queue.isEmpty()) {
+            int levelSize = queue.size();
+            steps++;
+            for (int i = 0; i < levelSize; i++) {
+                Position cur = queue.poll();
+                for (int[] delta : KNIGHT_DELTAS) {
+                    int r = cur.row() + delta[0];
+                    int c = cur.col() + delta[1];
+                    if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE || visited[r][c]) continue;
+                    Position next = Position.of(r, c);
+                    if (next.equals(to)) return steps;
+                    visited[r][c] = true;
+                    queue.add(next);
+                }
+            }
+        }
+        return -1;
     }
 
     @Override

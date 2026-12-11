@@ -8,6 +8,7 @@ import chess.model.PieceType;
 import chess.model.Position;
 import chess.pieces.Piece;
 
+import javax.swing.plaf.metal.MetalIconFactory;
 import java.util.*;
 
 public class DirectAttackGraphAnalyzer implements AttackGraphAnalyzer {
@@ -222,9 +223,56 @@ public class DirectAttackGraphAnalyzer implements AttackGraphAnalyzer {
         return -1;
     }
 
+    private int getPieceWeight(Piece p) {
+        return switch (p.getType()){
+            case ROOK -> 30;
+            case QUEEN -> 50;
+            case KING -> 5;
+            case PAWN -> 10;
+            case BISHOP -> 20;
+            case KNIGHT -> 20;
+        };
+    }
+
     @Override
     public int kingZoneAttackWeight(AttackGraph graph, Board board, Color defender) {
-        // ...
+        if (graph == null || board == null || defender == null) return 0;
+        Position kingPosition = board.findKingPosition(defender);
+        if (kingPosition == null) return 0;
+        int weight = 0;
+        for (int[] dir : ALL_DIRS) {
+            int r = kingPosition.row() + dir[0];
+            int c = kingPosition.col() + dir[1];
+            if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) continue;
+            Piece piece = board.getPiece(r, c);
+
+            if (piece == null) {
+                for (Position pos : graph.attackedBy().getOrDefault(Position.of(r, c), Set.of())) {
+                    Piece p = board.getPiece(pos);
+                    if (p.getColor() == defender) continue;
+                    weight += getPieceWeight(p);
+                }
+                continue;
+            }
+            if (piece.getColor() == defender) {
+                for (Position pos : graph.attackedBy().getOrDefault(Position.of(r, c), Set.of())) {
+                    Piece p = board.getPiece(pos);
+                    weight += getPieceWeight(p);
+                }
+                continue;
+            }
+            if (piece.getColor() != defender) {
+                for (Position pos : graph.defendedBy().getOrDefault(Position.of(r, c), Set.of())) {
+                    Piece p = board.getPiece(pos);
+                    weight += getPieceWeight(p);
+                }
+            }
+        }
+        for (Position pos: graph.attackedBy().getOrDefault(kingPosition, Set.of())) {
+            Piece p = board.getPiece(pos);
+            weight += getPieceWeight(p);
+        }
+        return weight;
     }
 
     @Override

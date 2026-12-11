@@ -276,7 +276,7 @@ public class DirectAttackGraphAnalyzer implements AttackGraphAnalyzer {
 
     @Override
     public int staticExchangeEval(AttackGraph graph, Board board, Position targetSquare, Color attacker) {
-        // ...
+        return 0;
     }
 
 }

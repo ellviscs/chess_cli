@@ -115,6 +115,15 @@ public class DirectAttackGraphAnalyzer implements AttackGraphAnalyzer {
         }
     }
 
+    /**
+     * Normally King don't have a Value. But in some case, we need to make king value much bigger so
+     * it's feel like losing King is really a bad idea. For example in fork between King and Rook, if
+     * Rook value is 50 and King is 0, the engine will suggest to leave the King and save the Rook so
+     * this part is use to make sure that situation never happen.
+     * The King value is 0 so when a King can take something, it can be prioritize even if it is a bad
+     * idea.
+     */
+
     private int exchangeValue(Piece p) {
         if (p.getType() != PieceType.KING) return p.getCentipawnValue();
         return 20_000;

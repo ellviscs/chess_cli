@@ -461,6 +461,10 @@ public final class BoardRenderer {
                 + BORDER_FG + "│" + ANSI_RESET;
     }
 
+    /**
+     * Menghitung panjang teks yang benar-benar terlihat, tanpa kode warna ANSI
+     * dan karakter penambah lebar simbol tertentu.
+     */
     public static int visibleLength(String text) {
         String clean = ANSI_PATTERN.matcher(text).replaceAll("").replace("\uFE0E", "");
         return clean.length();

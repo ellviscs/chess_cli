@@ -1,6 +1,7 @@
-package chess.engine.api;
+package chess.engine.hash;
 
 import chess.Board;
+import chess.engine.api.ZobristHash;
 import chess.model.Color;
 import chess.pieces.Bishop;
 import chess.pieces.King;
@@ -26,7 +27,7 @@ import java.util.Random;
  *
  * Catatan: Board tidak menyimpan giliran main, jadi giliran dikirim lewat parameter.
  */
-public final class ZobristHasher {
+public final class ZobristHasher implements ZobristHash {
 
     private static final long SEED = 20261212L;
 
@@ -66,6 +67,7 @@ public final class ZobristHasher {
      * @param board      posisi papan
      * @param sideToMove pihak yang akan melangkah
      */
+    @Override
     public long hash(Board board, Color sideToMove) {
         long h = 0L;
 

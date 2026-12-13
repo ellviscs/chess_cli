@@ -1,12 +1,11 @@
 package chess;
 
-import chess.Board;
 import chess.model.Color;
 import chess.model.Move;
 import chess.model.MoveUndo;
 import chess.model.Position;
 import chess.pieces.Bishop;
-import chess.engine.api.ZobristHasher;
+import chess.engine.hash.ZobristHasher;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

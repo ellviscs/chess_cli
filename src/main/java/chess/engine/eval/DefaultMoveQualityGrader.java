@@ -1,5 +1,6 @@
-package chess.engine.api;
+package chess.engine.eval;
 
+import chess.engine.api.MoveQualityGrader;
 import chess.engine.model.EvaluationScore;
 import chess.engine.model.MoveGrade;
 
@@ -25,6 +26,7 @@ public class DefaultMoveQualityGrader implements MoveQualityGrader {
     /** Selisih 2 ply = skakmat yang terpaut satu langkah penuh. */
     private static final int ONE_MOVE_IN_PLIES = 2;
 
+    @Override
     public MoveGrade classify(EvaluationScore bestScore, EvaluationScore playerScore) {
         int loss = computeCentipawnLoss(bestScore, playerScore);
 
@@ -51,6 +53,7 @@ public class DefaultMoveQualityGrader implements MoveQualityGrader {
         return classifyByLoss(loss);
     }
 
+    @Override
     public int computeCentipawnLoss(EvaluationScore bestScore, EvaluationScore playerScore) {
         Objects.requireNonNull(bestScore, "bestScore");
         Objects.requireNonNull(playerScore, "playerScore");

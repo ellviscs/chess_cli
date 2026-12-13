@@ -297,12 +297,12 @@ public class DirectAttackGraphAnalyzer implements AttackGraphAnalyzer {
         for (Position attackerPos: attackers) {
             attackerValue.add(exchangeValue(board.getPiece(attackerPos)));
         }
-        InsertionSort.sort(attackerValue);
+        InsertionSort.sort(attackerValue, Integer::compare, true);
         List<Integer> defenderValue = new LinkedList<>();
         for (Position defenderPos: defenders) {
             defenderValue.add(exchangeValue(board.getPiece(defenderPos)));
         }
-        InsertionSort.sort(defenderValue);
+        InsertionSort.sort(defenderValue, Integer::compare, true);
 
         int totalMove = attackers.size() + defenders.size();
         int[] gain = new int[totalMove];

@@ -2,6 +2,7 @@ package chess.ui;
 
 import chess.Board;
 import chess.model.Color;
+import chess.model.GameStatus;
 import chess.model.Move;
 import chess.model.Position;
 import chess.pieces.Piece;
@@ -26,11 +27,11 @@ public final class BoardRenderer {
     private static final String BLACK_PIECE_FG = "\u001B[38;5;233m";
     private static final String EMPTY_DOT_FG = "\u001B[38;5;240m";
 
-    private static final String HEADER_FG = "\u001B[1;36m";
-    private static final String BORDER_FG = "\u001B[38;5;244m";
-    private static final String ACCENT_FG = "\u001B[1;33m";
-    private static final String ERROR_FG = "\u001B[1;91m";
-    private static final String INFO_FG = "\u001B[38;5;114m";
+    private static final String HEADER_FG = "\u001B[1;38;5;255m";
+    private static final String BORDER_FG = "\u001B[38;5;240m";
+    private static final String ACCENT_FG = "\u001B[38;5;179m";
+    private static final String ERROR_FG = "\u001B[38;5;167m";
+    private static final String INFO_FG = "\u001B[38;5;108m";
     private static final String MUTED_FG = "\u001B[38;5;245m";
     private static final String ANSI_RESET = "\u001B[0m";
 
@@ -65,6 +66,21 @@ public final class BoardRenderer {
     }
 
     /**
+     * Informasi progres dan target tantangan untuk HUD mode puzzle.
+     */
+    public record PuzzleInfo(
+            int levelNumber,
+            int totalLevels,
+            String category,
+            String mission,
+            String description,
+            int movesUsed,
+            int maxMoves,
+            int minimaxDepth,
+            String lastMoveFeedback) {
+    }
+
+    /**
      * Mencegah class utilitas ini dibuat sebagai objek.
      */
     private BoardRenderer() {
@@ -90,13 +106,20 @@ public final class BoardRenderer {
         int panelInnerWidth;
         boolean stacked = false;
 
-        if (termWidth >= 140 && termHeight >= 48) {
+        if (termWidth >= 185 && termHeight >= 58) {
+            cellHeight = 7;
+            cellWidth = 15;
+            rankPrefixWidth = 4;
+            gapWidth = 5;
+            int boardW = rankPrefixWidth + 8 * cellWidth;
+            panelInnerWidth = Math.max(36, Math.min(44, termWidth - boardW - gapWidth - 6));
+        } else if (termWidth >= 140 && termHeight >= 48) {
             cellHeight = 5;
             cellWidth = 11;
             rankPrefixWidth = 4;
             gapWidth = 4;
             int boardW = rankPrefixWidth + 8 * cellWidth;
-            panelInnerWidth = Math.max(36, Math.min(50, termWidth - boardW - gapWidth - 6));
+            panelInnerWidth = Math.max(36, Math.min(42, termWidth - boardW - gapWidth - 6));
         } else if (termWidth >= 100 && termHeight >= 32) {
             cellHeight = 3;
             cellWidth = 7;
@@ -135,9 +158,9 @@ public final class BoardRenderer {
 
         int boardRows = 8 * cellHeight + 1;
         int contentHeight = stacked
-                ? 3 + boardRows + 1 + 10 + 2
-                : 3 + Math.max(boardRows, 10) + 2;
-        int topMargin = Math.max(0, (termHeight - contentHeight - 4) / 3);
+                ? boardRows + 1 + 10 + 2
+                : Math.max(boardRows, 10) + 2;
+        int topMargin = Math.max(0, (termHeight - contentHeight - 2) / 2);
 
         return new Layout(
                 cellWidth,
@@ -183,9 +206,32 @@ public final class BoardRenderer {
             boolean clearScreen,
             int termWidth,
             int termHeight) {
+        return render(board, perspective, statusMessage, isError, clearScreen, termWidth, termHeight, null);
+    }
+
+    /**
+     * Menghitung margin kiri efektif papan.
+     */
+    public static int computeLeftMargin(int termWidth, int termHeight) {
+        return computeLayout(termWidth, termHeight).leftMargin();
+    }
+
+    /**
+     * Merender seluruh tampilan papan dan HUD Puzzle opsional.
+     */
+    public static String render(
+            Board board,
+            Color perspective,
+            String statusMessage,
+            boolean isError,
+            boolean clearScreen,
+            int termWidth,
+            int termHeight,
+            PuzzleInfo puzzleInfo) {
         Layout layout = computeLayout(termWidth, termHeight);
-        String margin = " ".repeat(layout.leftMargin());
-        int headerInnerWidth = layout.totalWidth() - 2;
+        int effectiveTermWidth = termWidth > 0 ? termWidth : 80;
+        int effectiveLeftMargin = layout.leftMargin();
+        String margin = " ".repeat(effectiveLeftMargin);
 
         StringBuilder out = new StringBuilder();
         if (clearScreen) {
@@ -195,18 +241,9 @@ public final class BoardRenderer {
             }
         }
 
-        // Kotak header paling atas
-        out.append(margin).append(BORDER_FG).append("╭").append("─".repeat(headerInnerWidth)).append("╮").append(ANSI_RESET).append('\n');
-        String title = HEADER_FG + " ♔ CHESS CLI" + ANSI_RESET
-                + MUTED_FG + "  •  SAN: e4, Nf3, O-O  •  Tab: autocomplete" + ANSI_RESET;
-        out.append(margin).append(BORDER_FG).append("│").append(ANSI_RESET)
-                .append(padRightVisible(truncateVisible(title, headerInnerWidth), headerInnerWidth))
-                .append(BORDER_FG).append("│").append(ANSI_RESET).append('\n');
-        out.append(margin).append(BORDER_FG).append("╰").append("─".repeat(headerInnerWidth)).append("╯").append(ANSI_RESET).append('\n');
-
         List<String> leftLines = buildBoardColumn(board, perspective, layout);
         int targetPanelHeight = layout.stacked() ? 10 : Math.max(10, 8 * layout.cellHeight() + 1);
-        List<String> rightLines = buildInfoPanel(board, perspective, layout, targetPanelHeight);
+        List<String> rightLines = buildInfoPanel(board, perspective, layout, targetPanelHeight, puzzleInfo);
 
         if (layout.stacked()) {
             for (String left : leftLines) {
@@ -230,12 +267,10 @@ public final class BoardRenderer {
             }
         }
 
-        int maxStatusWidth = Math.max(20, (termWidth > 0 ? termWidth : 80) - layout.leftMargin());
         if (statusMessage != null && !statusMessage.isBlank()) {
+            int maxStatusWidth = Math.max(20, effectiveTermWidth - effectiveLeftMargin);
             String color = isError ? ERROR_FG : INFO_FG;
             out.append(margin).append(color).append(truncateVisible(statusMessage, maxStatusWidth)).append(ANSI_RESET).append('\n');
-        } else {
-            out.append(margin).append(MUTED_FG).append(truncateVisible("Type 'help' for commands.", maxStatusWidth)).append(ANSI_RESET).append('\n');
         }
 
         return out.toString();
@@ -345,42 +380,80 @@ public final class BoardRenderer {
             Board board,
             Color perspective,
             Layout layout,
-            int targetHeight) {
+            int targetHeight,
+            PuzzleInfo puzzleInfo) {
         int innerWidth = layout.panelInnerWidth();
         List<String> lines = new ArrayList<>();
-        lines.add(BORDER_FG + "╭" + "─".repeat(innerWidth) + "╮" + ANSI_RESET);
-
-        // Giliran dan status permainan
-        String stateBadge = "";
-        switch (board.getGameStatus(perspective)) {
-            case CHECKMATE -> stateBadge = "  " + ERROR_FG + "CHECKMATE!" + ANSI_RESET;
-            case STALEMATE -> stateBadge = "  " + ACCENT_FG + "STALEMATE" + ANSI_RESET;
-            case CHECK -> stateBadge = "  " + ERROR_FG + "CHECK!" + ANSI_RESET;
-            case ONGOING -> { }
+        if (puzzleInfo != null) {
+            lines.add(BORDER_FG + "┌─ " + HEADER_FG + "PUZZLE MODE" + ANSI_RESET + BORDER_FG + " "
+                    + "─".repeat(Math.max(1, innerWidth - 14)) + "┐" + ANSI_RESET);
+        } else {
+            lines.add(BORDER_FG + "┌─ " + HEADER_FG + "CHESS CLI" + ANSI_RESET + BORDER_FG + " "
+                    + "─".repeat(Math.max(1, innerWidth - 12)) + "┐" + ANSI_RESET);
         }
-        String turnLine = " Turn: " + HEADER_FG + perspective.displayName() + ANSI_RESET + stateBadge;
-        lines.add(frameLine(turnLine, innerWidth));
 
-        // Buah tertangkap dan selisih material
-        int balance = board.getMaterialBalance(Color.WHITE);
-        String whiteAdv = balance > 0 ? " (+" + balance + ")" : "";
-        String blackAdv = balance < 0 ? " (+" + (-balance) + ")" : "";
-        int maxCapSymbols = Math.max(5, (innerWidth - 15) / 2);
-        lines.add(frameLine(
-                " W cap: " + formatCaptured(board.getCapturedPieces(Color.WHITE), maxCapSymbols)
-                        + ACCENT_FG + whiteAdv + ANSI_RESET,
-                innerWidth));
-        lines.add(frameLine(
-                " B cap: " + formatCaptured(board.getCapturedPieces(Color.BLACK), maxCapSymbols)
-                        + ACCENT_FG + blackAdv + ANSI_RESET,
-                innerWidth));
+        boolean showControls = targetHeight >= 16;
+        int fixedOtherRows;
+
+        if (puzzleInfo != null) {
+            String stateBadge = resolvePuzzleStateBadge(board, perspective);
+            String categoryColor = switch (puzzleInfo.category()) {
+                case "Easy" -> INFO_FG;
+                case "Medium" -> ACCENT_FG;
+                default -> ERROR_FG;
+            };
+            lines.add(frameLine(
+                    " Level: " + HEADER_FG + puzzleInfo.levelNumber() + "/" + puzzleInfo.totalLevels() + ANSI_RESET
+                            + " " + categoryColor + "[" + puzzleInfo.category() + "]" + ANSI_RESET + stateBadge,
+                    innerWidth));
+            lines.add(frameLine(
+                    " Mission: " + ACCENT_FG + puzzleInfo.mission() + ANSI_RESET
+                            + MUTED_FG + "   Depth: " + puzzleInfo.minimaxDepth() + ANSI_RESET,
+                    innerWidth));
+            int remaining = Math.max(0, puzzleInfo.maxMoves() - puzzleInfo.movesUsed());
+            lines.add(frameLine(
+                    " Moves: " + HEADER_FG + puzzleInfo.movesUsed() + "/" + puzzleInfo.maxMoves() + ANSI_RESET
+                            + MUTED_FG + " (left " + remaining + ")" + ANSI_RESET,
+                    innerWidth));
+            lines.add(frameLine(" Goal: " + MUTED_FG + puzzleInfo.description() + ANSI_RESET, innerWidth));
+
+            boolean hasFeedback = puzzleInfo.lastMoveFeedback() != null && !puzzleInfo.lastMoveFeedback().isBlank();
+            if (hasFeedback) {
+                lines.add(frameLine(" Grade: " + ACCENT_FG + puzzleInfo.lastMoveFeedback() + ANSI_RESET, innerWidth));
+            }
+            fixedOtherRows = 7 + (hasFeedback ? 1 : 0) + (showControls ? 2 : 0);
+        } else {
+            // Giliran dan status permainan
+            String stateBadge = "";
+            switch (board.getGameStatus(perspective)) {
+                case CHECKMATE -> stateBadge = "  " + ERROR_FG + "CHECKMATE!" + ANSI_RESET;
+                case STALEMATE -> stateBadge = "  " + ACCENT_FG + "STALEMATE" + ANSI_RESET;
+                case CHECK -> stateBadge = "  " + ERROR_FG + "CHECK!" + ANSI_RESET;
+                case ONGOING -> { }
+            }
+            String turnLine = " Turn: " + HEADER_FG + perspective.displayName() + ANSI_RESET + stateBadge;
+            lines.add(frameLine(turnLine, innerWidth));
+
+            // Buah tertangkap dan selisih material
+            int balance = board.getMaterialBalance(Color.WHITE);
+            String whiteAdv = balance > 0 ? " (+" + balance + ")" : "";
+            String blackAdv = balance < 0 ? " (+" + (-balance) + ")" : "";
+            int maxCapSymbols = Math.max(5, (innerWidth - 15) / 2);
+            lines.add(frameLine(
+                    " W cap: " + formatCaptured(board.getCapturedPieces(Color.WHITE), maxCapSymbols)
+                            + ACCENT_FG + whiteAdv + ANSI_RESET,
+                    innerWidth));
+            lines.add(frameLine(
+                    " B cap: " + formatCaptured(board.getCapturedPieces(Color.BLACK), maxCapSymbols)
+                            + ACCENT_FG + blackAdv + ANSI_RESET,
+                    innerWidth));
+            fixedOtherRows = 6 + (showControls ? 2 : 0);
+        }
 
         // Bagian riwayat langkah
         lines.add(BORDER_FG + "├─ Move History " + "─".repeat(Math.max(1, innerWidth - 15)) + "┤" + ANSI_RESET);
 
-        boolean showControls = targetHeight >= 16;
-        int fixedOtherRows = 6 + (showControls ? 3 : 0);
-        int historyRowsCount = Math.max(4, targetHeight - fixedOtherRows);
+        int historyRowsCount = Math.max(puzzleInfo != null ? 3 : 4, targetHeight - fixedOtherRows);
 
         List<String> history = board.getMoveHistory();
         List<String> historyLines = formatMoveHistoryRows(history, historyRowsCount);
@@ -390,12 +463,36 @@ public final class BoardRenderer {
 
         if (showControls) {
             lines.add(BORDER_FG + "├─ Controls " + "─".repeat(Math.max(1, innerWidth - 11)) + "┤" + ANSI_RESET);
-            lines.add(frameLine(" " + MUTED_FG + "SAN: e4, Nf3, Bxc4, O-O" + ANSI_RESET, innerWidth));
-            lines.add(frameLine(" " + MUTED_FG + "Tab: moves • new • quit" + ANSI_RESET, innerWidth));
+            if (puzzleInfo != null) {
+                lines.add(frameLine(" " + MUTED_FG + "hint   retry   levels   menu   quit" + ANSI_RESET, innerWidth));
+            } else {
+                lines.add(frameLine(" " + MUTED_FG + "new   resign   menu   quit" + ANSI_RESET, innerWidth));
+            }
         }
 
-        lines.add(BORDER_FG + "╰" + "─".repeat(innerWidth) + "╯" + ANSI_RESET);
+        lines.add(BORDER_FG + "└" + "─".repeat(innerWidth) + "┘" + ANSI_RESET);
         return lines;
+    }
+
+    private static String resolvePuzzleStateBadge(Board board, Color perspective) {
+        GameStatus oppStatus = board.getGameStatus(perspective.opposite());
+        if (oppStatus == GameStatus.CHECKMATE) {
+            return "  " + INFO_FG + "CHECKMATE!" + ANSI_RESET;
+        }
+        if (oppStatus == GameStatus.STALEMATE) {
+            return "  " + ACCENT_FG + "STALEMATE" + ANSI_RESET;
+        }
+        GameStatus selfStatus = board.getGameStatus(perspective);
+        if (selfStatus == GameStatus.CHECKMATE) {
+            return "  " + ERROR_FG + "CHECKMATED!" + ANSI_RESET;
+        }
+        if (selfStatus == GameStatus.STALEMATE) {
+            return "  " + ACCENT_FG + "STALEMATE" + ANSI_RESET;
+        }
+        if (selfStatus == GameStatus.CHECK || oppStatus == GameStatus.CHECK) {
+            return "  " + ACCENT_FG + "CHECK!" + ANSI_RESET;
+        }
+        return "";
     }
 
     /**

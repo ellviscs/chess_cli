@@ -20,6 +20,7 @@ import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -47,6 +48,10 @@ public class Main {
     private static final List<String> MENU_COMMANDS = List.of(
             "1", "2", "3", "4", "single", "two", "pvp", "puzzle", "quit", "exit");
 
+    private static final boolean IS_WINDOWS = System.getProperty("os.name", "")
+            .toLowerCase(Locale.ROOT)
+            .contains("win");
+
     /**
      * Memulai aplikasi terminal Chess CLI dengan menu pemilihan mode permainan.
      *
@@ -59,9 +64,8 @@ public class Main {
             Logger.getLogger("org.jline").setLevel(Level.SEVERE);
         }
 
-        try (Terminal terminal = interactive
-                ? TerminalBuilder.builder().system(true).build()
-                : TerminalBuilder.builder().system(false).streams(System.in, System.out).dumb(true).build()) {
+        try (Terminal terminal = createTerminal(interactive)) {
+            boolean richTerminal = interactive && !isDumbTerminal(terminal);
 
             AtomicReference<Supplier<List<String>>> completerRef = new AtomicReference<>(() -> MENU_COMMANDS);
 
@@ -83,13 +87,13 @@ public class Main {
 
             while (true) {
                 completerRef.set(() -> MENU_COMMANDS);
-                int w = termWidth(terminal, interactive);
-                int h = termHeight(terminal, interactive);
+                int w = termWidth(terminal, richTerminal);
+                int h = termHeight(terminal, richTerminal);
                 int boxWidth = MenuRenderer.mainMenuBoxWidth(w);
                 int leftMargin = MenuRenderer.computeMenuMargin(w, boxWidth);
-                String promptIndent = interactive ? " ".repeat(leftMargin) : "";
+                String promptIndent = richTerminal ? " ".repeat(leftMargin) : "";
 
-                terminal.writer().print(MenuRenderer.renderMainMenu(interactive, w, h, menuMessage, menuError));
+                terminal.writer().print(MenuRenderer.renderMainMenu(richTerminal, w, h, menuMessage, menuError));
                 terminal.flush();
 
                 String rawChoice;
@@ -116,12 +120,12 @@ public class Main {
                 if (choice.equals("1") || choice.equals("single") || choice.equals("single player")
                         || choice.equals("singleplayer") || choice.equals("normal") || choice.equals("ai")
                         || choice.equals("vs ai")) {
-                    action = runNormalMode(terminal, reader, interactive, completerRef, true);
+                    action = runNormalMode(terminal, reader, richTerminal, completerRef, true);
                 } else if (choice.equals("2") || choice.equals("two") || choice.equals("two player")
                         || choice.equals("twoplayer") || choice.equals("pvp") || choice.equals("2p")) {
-                    action = runNormalMode(terminal, reader, interactive, completerRef, false);
+                    action = runNormalMode(terminal, reader, richTerminal, completerRef, false);
                 } else if (choice.equals("3") || choice.equals("puzzle")) {
-                    action = PuzzleCliRunner.run(terminal, reader, interactive, completerRef, solvedPuzzleLevels);
+                    action = PuzzleCliRunner.run(terminal, reader, richTerminal, completerRef, solvedPuzzleLevels);
                 } else if (choice.equals("4") || choice.equals("quit") || choice.equals("exit")) {
                     terminal.writer().println("Game exited.");
                     terminal.flush();
@@ -292,8 +296,38 @@ public class Main {
         }
     }
 
+    private static Terminal createTerminal(boolean interactive) throws IOException {
+        if (interactive) {
+            try {
+                return TerminalBuilder.builder()
+                        .system(true)
+                        .dumb(true)
+                        .encoding(StandardCharsets.UTF_8)
+                        .build();
+            } catch (IOException | RuntimeException ignored) {
+                // Fall back to a UTF-8 dumb terminal when native/system terminal setup fails.
+            }
+        }
+        return TerminalBuilder.builder()
+                .system(true)
+                .type(Terminal.TYPE_DUMB)
+                .dumb(true)
+                .encoding(StandardCharsets.UTF_8)
+                .build();
+    }
+
+    private static boolean isDumbTerminal(Terminal terminal) {
+        if (terminal == null || terminal.getType() == null) {
+            return true;
+        }
+        return terminal.getType().startsWith(Terminal.TYPE_DUMB);
+    }
+
     public static int termWidth(Terminal terminal, boolean interactive) {
-        return interactive && terminal.getWidth() > 0 ? terminal.getWidth() : 80;
+        if (interactive && terminal.getWidth() > 0) {
+            return IS_WINDOWS ? Math.max(40, terminal.getWidth() - 1) : terminal.getWidth();
+        }
+        return 80;
     }
 
     public static int termHeight(Terminal terminal, boolean interactive) {

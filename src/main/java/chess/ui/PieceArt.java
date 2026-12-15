@@ -11,6 +11,66 @@ import chess.pieces.Piece;
  */
 public final class PieceArt {
 
+    private static final String[] KING_7 = {
+            "      █      ",
+            "    ▀▀█▀▀    ",
+            "  ▄██▄█▄██▄  ",
+            "  █████████  ",
+            "   ███████   ",
+            "  ▄███████▄  ",
+            " ▀▀▀▀▀▀▀▀▀▀▀ "
+    };
+
+    private static final String[] QUEEN_7 = {
+            " ▄  ▄ ▄ ▄  ▄ ",
+            " ▀█▄█████▄█▀ ",
+            "  ▀███████▀  ",
+            "   ███████   ",
+            "   ▄█████▄   ",
+            "  ▄███████▄  ",
+            " ▀▀▀▀▀▀▀▀▀▀▀ "
+    };
+
+    private static final String[] ROOK_7 = {
+            "             ",
+            "  ██ ███ ██  ",
+            "  █████████  ",
+            "   ███████   ",
+            "   ███████   ",
+            "  ▄███████▄  ",
+            " ▀▀▀▀▀▀▀▀▀▀▀ "
+    };
+
+    private static final String[] BISHOP_7 = {
+            "      ▄      ",
+            "    ▄███▄    ",
+            "   ███▀▄██   ",
+            "   ███████   ",
+            "    ▀███▀    ",
+            "   ▄█████▄   ",
+            "  ▀▀▀▀▀▀▀▀▀  "
+    };
+
+    private static final String[] KNIGHT_7 = {
+            "     ▄▄      ",
+            "   ▄█████▄   ",
+            "  ██▀██████  ",
+            "  ▀▀  █████  ",
+            "     ▄█████  ",
+            "   ▄███████  ",
+            "  ▀▀▀▀▀▀▀▀▀  "
+    };
+
+    private static final String[] PAWN_7 = {
+            "             ",
+            "             ",
+            "     ▄█▄     ",
+            "    █████    ",
+            "     ███     ",
+            "   ▄█████▄   ",
+            "  ▀▀▀▀▀▀▀▀▀  "
+    };
+
     private static final String[] KING_5 = {
             "    ▄    ",
             "   ▀█▀   ",
@@ -116,6 +176,9 @@ public final class PieceArt {
      * @throws ArrayIndexOutOfBoundsException jika subRow tidak sesuai ukuran sprite
      */
     public static String getSpriteLine(Piece piece, int cellHeight, int subRow) {
+        if (cellHeight >= 7) {
+            return selectSprite(piece, KING_7, QUEEN_7, ROOK_7, BISHOP_7, KNIGHT_7, PAWN_7)[subRow];
+        }
         if (cellHeight >= 5) {
             return selectSprite(piece, KING_5, QUEEN_5, ROOK_5, BISHOP_5, KNIGHT_5, PAWN_5)[subRow];
         }

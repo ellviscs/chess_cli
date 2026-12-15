@@ -1,9 +1,15 @@
 package chess;
 
+import chess.engine.api.ChessSearchEngine;
+import chess.engine.model.SearchConfig;
+import chess.engine.model.SearchResult;
+import chess.engine.search.AlphaBetaSearchEngine;
 import chess.model.Color;
 import chess.model.GameStatus;
 import chess.model.Move;
+import chess.puzzle.PuzzleCliRunner;
 import chess.ui.BoardRenderer;
+import chess.ui.MenuRenderer;
 import org.jline.reader.Candidate;
 import org.jline.reader.Completer;
 import org.jline.reader.EndOfFileException;
@@ -14,28 +20,35 @@ import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
  * Titik masuk aplikasi terminal chess CLI.
  *
- * <p>Class ini mengatur terminal JLine, giliran pemain, perintah pengguna,
- * pengecekan akhir permainan, dan interaksi untuk promosi pion.</p>
+ * <p>Class ini menyediakan menu pemilihan mode permainan di awal (Mode Normal vs AI,
+ * Mode Normal 2 Pemain, dan Mode Puzzle 10 Level) serta mengatur terminal JLine,
+ * giliran pemain, perintah pengguna, dan interaksi promosi pion.</p>
  */
 public class Main {
 
-    /** Daftar perintah yang ditampilkan sebagai saran pelengkapan otomatis. */
-    private static final List<String> COMMANDS = List.of("help", "new", "reset", "resign", "quit", "exit");
+    /** Daftar perintah mode normal yang ditampilkan sebagai saran pelengkapan otomatis. */
+    private static final List<String> NORMAL_COMMANDS = List.of(
+            "help", "new", "reset", "resign", "menu", "quit", "exit");
+
+    private static final List<String> MENU_COMMANDS = List.of(
+            "1", "2", "3", "4", "single", "two", "pvp", "puzzle", "quit", "exit");
 
     /**
-     * Memulai permainan catur interaktif pada terminal.
-     *
-     * <p>Method ini membuat papan dan pembaca input JLine, kemudian terus
-     * merender papan, membaca langkah pengguna, memvalidasinya, dan mengganti
-     * giliran sampai permainan berakhir atau pemain keluar.</p>
+     * Memulai aplikasi terminal Chess CLI dengan menu pemilihan mode permainan.
      *
      * @param args argumen baris perintah yang diterima aplikasi
      * @throws IOException jika proses terminal atau keluaran terminal gagal
@@ -46,143 +59,245 @@ public class Main {
             Logger.getLogger("org.jline").setLevel(Level.SEVERE);
         }
 
-        Board board = new Board();
-        Color[] turnHolder = {Color.WHITE};
-        String statusMessage = null;
-        boolean statusIsError = false;
-
         try (Terminal terminal = interactive
                 ? TerminalBuilder.builder().system(true).build()
                 : TerminalBuilder.builder().system(false).streams(System.in, System.out).dumb(true).build()) {
 
-            /*
-             * Completer menambahkan seluruh langkah SAN yang legal dan daftar
-             * perintah sebagai saran saat pengguna menekan Tab.
-             */
+            AtomicReference<Supplier<List<String>>> completerRef = new AtomicReference<>(() -> MENU_COMMANDS);
+
             Completer completer = (reader, line, candidates) -> {
-                for (String san : board.getLegalSanMoves(turnHolder[0])) {
-                    candidates.add(new Candidate(san));
-                }
-                for (String cmd : COMMANDS) {
-                    candidates.add(new Candidate(cmd));
+                for (String suggestion : completerRef.get().get()) {
+                    candidates.add(new Candidate(suggestion));
                 }
             };
 
-            /*
-             * LineReader menghubungkan terminal JLine dengan pelengkapan otomatis
-             * dan mencegah ekspansi event khusus shell pada input pengguna.
-             */
             LineReader reader = LineReaderBuilder.builder()
                     .terminal(terminal)
                     .completer(completer)
                     .option(LineReader.Option.DISABLE_EVENT_EXPANSION, true)
                     .build();
 
+            Set<Integer> solvedPuzzleLevels = new HashSet<>();
+            String menuMessage = null;
+            boolean menuError = false;
+
             while (true) {
-                Color currentTurn = turnHolder[0];
-                GameStatus status = board.getGameStatus(currentTurn);
-                boolean checkmate = status == GameStatus.CHECKMATE;
-                boolean stalemate = status == GameStatus.STALEMATE;
+                completerRef.set(() -> MENU_COMMANDS);
+                int w = termWidth(terminal, interactive);
+                int h = termHeight(terminal, interactive);
+                int boxWidth = MenuRenderer.mainMenuBoxWidth(w);
+                int leftMargin = MenuRenderer.computeMenuMargin(w, boxWidth);
+                String promptIndent = interactive ? " ".repeat(leftMargin) : "";
 
-                // Ubah pesan status menjadi skakmat atau remis berdasarkan kondisi papan.
-                if (checkmate) {
-                    statusMessage = "Checkmate! " + currentTurn.opposite().displayName() + " wins.";
-                    statusIsError = false;
-                } else if (stalemate) {
-                    statusMessage = "Stalemate! The game is a draw.";
-                    statusIsError = false;
-                }
-
-                int termWidth = interactive && terminal.getWidth() > 0 ? terminal.getWidth() : 80;
-                int termHeight = interactive && terminal.getHeight() > 0 ? terminal.getHeight() : 24;
-                BoardRenderer.Layout layout = BoardRenderer.computeLayout(termWidth, termHeight);
-                String promptIndent = interactive ? " ".repeat(layout.leftMargin()) : "";
-
-                terminal.writer().print(
-                        BoardRenderer.render(board, currentTurn, statusMessage, statusIsError, interactive, termWidth, termHeight));
+                terminal.writer().print(MenuRenderer.renderMainMenu(interactive, w, h, menuMessage, menuError));
                 terminal.flush();
 
-                if (checkmate || stalemate) {
-                    break;
-                }
-
-                // Baca masukan langkah atau perintah dari pemain yang sedang giliran.
-                String rawInput;
+                String rawChoice;
                 try {
-                    rawInput = reader.readLine(promptIndent + currentTurn.displayName() + " to move > ");
+                    rawChoice = reader.readLine(promptIndent + "Select (1-4) > ");
                 } catch (UserInterruptException | EndOfFileException e) {
                     terminal.writer().println("\n" + promptIndent + "Game exited.");
                     terminal.flush();
                     break;
                 }
 
-                if (rawInput == null) {
+                if (rawChoice == null) {
                     break;
                 }
-                String trimmed = rawInput.trim();
-                if (trimmed.isEmpty()) {
+                String choice = rawChoice.trim().toLowerCase(Locale.ROOT);
+                if (choice.isEmpty()) {
                     continue;
                 }
 
-                String command = trimmed.toLowerCase();
-                // Perintah quit dan exit langsung mengakhiri permainan.
-                if (command.equals("quit") || command.equals("exit")) {
+                menuMessage = null;
+                menuError = false;
+
+                PuzzleCliRunner.FlowAction action;
+                if (choice.equals("1") || choice.equals("single") || choice.equals("single player")
+                        || choice.equals("singleplayer") || choice.equals("normal") || choice.equals("ai")
+                        || choice.equals("vs ai")) {
+                    action = runNormalMode(terminal, reader, interactive, completerRef, true);
+                } else if (choice.equals("2") || choice.equals("two") || choice.equals("two player")
+                        || choice.equals("twoplayer") || choice.equals("pvp") || choice.equals("2p")) {
+                    action = runNormalMode(terminal, reader, interactive, completerRef, false);
+                } else if (choice.equals("3") || choice.equals("puzzle")) {
+                    action = PuzzleCliRunner.run(terminal, reader, interactive, completerRef, solvedPuzzleLevels);
+                } else if (choice.equals("4") || choice.equals("quit") || choice.equals("exit")) {
                     terminal.writer().println("Game exited.");
                     terminal.flush();
                     break;
+                } else {
+                    menuMessage = "Invalid option: '" + rawChoice.trim() + "'. Choose 1, 2, 3, or 4.";
+                    menuError = true;
+                    continue;
                 }
-                // Resign memberikan kemenangan kepada pemain lawan.
-                if (command.equals("resign")) {
-                    terminal.writer().println(currentTurn.displayName() + " resigns. "
-                            + currentTurn.opposite().displayName() + " wins!");
-                    terminal.flush();
+
+                if (action == PuzzleCliRunner.FlowAction.EXIT_APP) {
                     break;
                 }
-                // new atau reset mengembalikan papan ke posisi awal.
-                if (command.equals("new") || command.equals("reset")) {
-                    board.resetBoard();
-                    turnHolder[0] = Color.WHITE;
-                    statusMessage = "Started a new game.";
-                    statusIsError = false;
-                    continue;
-                }
-                // help mengganti pesan status dengan daftar format dan perintah.
-                if (command.equals("help")) {
-                    statusMessage = "SAN: e4, Nf3, Bxc4, exd5, Nbd2, e8=Q, O-O | Coords: e2e4 | Cmds: new, resign, quit";
-                    statusIsError = false;
-                    continue;
+            }
+        }
+    }
+
+    private static PuzzleCliRunner.FlowAction runNormalMode(
+            Terminal terminal,
+            LineReader reader,
+            boolean interactive,
+            AtomicReference<Supplier<List<String>>> completerRef,
+            boolean vsAi) {
+
+        Board board = new Board();
+        Color humanColor = Color.WHITE;
+        Color aiColor = Color.BLACK;
+        ChessSearchEngine engine = vsAi ? new AlphaBetaSearchEngine() : null;
+        SearchConfig aiConfig = vsAi ? new SearchConfig(4, 2000L, true, true) : null;
+
+        Color[] turnHolder = {Color.WHITE};
+        String statusMessage = null;
+        boolean statusIsError = false;
+
+        while (true) {
+            Color currentTurn = turnHolder[0];
+            Color perspective = vsAi ? humanColor : currentTurn;
+            GameStatus status = board.getGameStatus(currentTurn);
+            boolean checkmate = status == GameStatus.CHECKMATE;
+            boolean stalemate = status == GameStatus.STALEMATE;
+
+            if (checkmate) {
+                statusMessage = "Checkmate! " + currentTurn.opposite().displayName() + " wins.";
+                statusIsError = false;
+            } else if (stalemate) {
+                statusMessage = "Stalemate! The game is a draw.";
+                statusIsError = false;
+            }
+
+            completerRef.set(() -> {
+                List<String> suggestions = new ArrayList<>(board.getLegalSanMoves(turnHolder[0]));
+                suggestions.addAll(NORMAL_COMMANDS);
+                return suggestions;
+            });
+
+            int w = termWidth(terminal, interactive);
+            int h = termHeight(terminal, interactive);
+            int effectiveLeftMargin = BoardRenderer.computeLeftMargin(w, h);
+            String promptIndent = interactive ? " ".repeat(effectiveLeftMargin) : "";
+
+            terminal.writer().print(BoardRenderer.render(
+                    board, perspective, statusMessage, statusIsError, interactive, w, h));
+            terminal.flush();
+
+            if (checkmate || stalemate) {
+                return PuzzleCliRunner.FlowAction.EXIT_APP;
+            }
+
+            if (vsAi && currentTurn == aiColor) {
+                terminal.writer().println(promptIndent + "AI (Black) is thinking...");
+                terminal.flush();
+
+                SearchResult result = engine.searchBestMove(board, aiColor, aiConfig);
+                if (result == null || result.bestMove() == null) {
+                    terminal.writer().println(promptIndent + "AI failed to find a legal move.");
+                    terminal.flush();
+                    return PuzzleCliRunner.FlowAction.EXIT_APP;
                 }
 
-                Board.MoveResolution resolution = board.resolveMove(trimmed, currentTurn);
-                if (!resolution.isSuccess()) {
-                    statusMessage = "Illegal move: " + resolution.error();
-                    statusIsError = true;
-                    continue;
-                }
-
-                Move move = resolution.move();
-                if (board.isPromotionMove(move, currentTurn) && move.promotion() == null) {
-                    char promoChoice = promptPromotion(reader, terminal, promptIndent);
-                    move = new Move(move.from(), move.to(), promoChoice);
-                }
-
-                Optional<String> moveError = board.makeMove(move, currentTurn);
-                if (moveError.isPresent()) {
-                    statusMessage = "Illegal move: " + moveError.get();
-                    statusIsError = true;
-                    continue;
+                Optional<String> aiError = board.makeMove(result.bestMove(), aiColor);
+                if (aiError.isPresent()) {
+                    terminal.writer().println(promptIndent + "AI error: " + aiError.get());
+                    terminal.flush();
+                    return PuzzleCliRunner.FlowAction.EXIT_APP;
                 }
 
                 List<String> history = board.getMoveHistory();
                 int moveNum = (history.size() + 1) / 2;
                 String lastSan = history.get(history.size() - 1);
-                String prefix = currentTurn == Color.WHITE ? moveNum + ". " : moveNum + "... ";
-                statusMessage = "Last move: " + prefix + lastSan;
+                statusMessage = "AI: " + moveNum + "... " + lastSan;
                 statusIsError = false;
-                // Pindahkan giliran ke warna lawan setelah langkah valid dijalankan.
-                turnHolder[0] = currentTurn.opposite();
+                turnHolder[0] = humanColor;
+                continue;
             }
+
+            String rawInput;
+            try {
+                rawInput = reader.readLine(promptIndent + currentTurn.displayName() + " to move > ");
+            } catch (UserInterruptException | EndOfFileException e) {
+                terminal.writer().println("\n" + promptIndent + "Game exited.");
+                terminal.flush();
+                return PuzzleCliRunner.FlowAction.EXIT_APP;
+            }
+
+            if (rawInput == null) {
+                return PuzzleCliRunner.FlowAction.EXIT_APP;
+            }
+            String trimmed = rawInput.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+
+            String command = trimmed.toLowerCase(Locale.ROOT);
+            if (command.equals("quit") || command.equals("exit")) {
+                terminal.writer().println("Game exited.");
+                terminal.flush();
+                return PuzzleCliRunner.FlowAction.EXIT_APP;
+            }
+            if (command.equals("menu")) {
+                return PuzzleCliRunner.FlowAction.MAIN_MENU;
+            }
+            if (command.equals("resign")) {
+                terminal.writer().println(currentTurn.displayName() + " resigns. "
+                        + currentTurn.opposite().displayName() + " wins!");
+                terminal.flush();
+                return PuzzleCliRunner.FlowAction.EXIT_APP;
+            }
+            if (command.equals("new") || command.equals("reset")) {
+                board.resetBoard();
+                turnHolder[0] = Color.WHITE;
+                statusMessage = "Started a new game.";
+                statusIsError = false;
+                continue;
+            }
+            if (command.equals("help")) {
+                statusMessage = "SAN: e4, Nf3, Bxc4, exd5, Nbd2, e8=Q, O-O | Cmds: new, resign, menu, quit";
+                statusIsError = false;
+                continue;
+            }
+
+            Board.MoveResolution resolution = board.resolveMove(trimmed, currentTurn);
+            if (!resolution.isSuccess()) {
+                statusMessage = "Illegal move: " + resolution.error();
+                statusIsError = true;
+                continue;
+            }
+
+            Move move = resolution.move();
+            if (board.isPromotionMove(move, currentTurn) && move.promotion() == null) {
+                char promoChoice = promptPromotion(reader, terminal, promptIndent);
+                move = new Move(move.from(), move.to(), promoChoice);
+            }
+
+            Optional<String> moveError = board.makeMove(move, currentTurn);
+            if (moveError.isPresent()) {
+                statusMessage = "Illegal move: " + moveError.get();
+                statusIsError = true;
+                continue;
+            }
+
+            List<String> history = board.getMoveHistory();
+            int moveNum = (history.size() + 1) / 2;
+            String lastSan = history.get(history.size() - 1);
+            String prefix = currentTurn == Color.WHITE ? moveNum + ". " : moveNum + "... ";
+            statusMessage = "Last move: " + prefix + lastSan;
+            statusIsError = false;
+            turnHolder[0] = currentTurn.opposite();
         }
+    }
+
+    public static int termWidth(Terminal terminal, boolean interactive) {
+        return interactive && terminal.getWidth() > 0 ? terminal.getWidth() : 80;
+    }
+
+    public static int termHeight(Terminal terminal, boolean interactive) {
+        return interactive && terminal.getHeight() > 0 ? terminal.getHeight() : 24;
     }
 
     /**
@@ -197,7 +312,7 @@ public class Main {
      * @param promptIndent spasi kiri agar prompt mengikuti margin papan
      * @return huruf pilihan promosi dalam bentuk huruf kecil
      */
-    private static char promptPromotion(LineReader reader, Terminal terminal, String promptIndent) {
+    public static char promptPromotion(LineReader reader, Terminal terminal, String promptIndent) {
         while (true) {
             String input;
             try {
@@ -208,7 +323,7 @@ public class Main {
             if (input == null) {
                 return 'q';
             }
-            String trimmed = input.trim().toLowerCase();
+            String trimmed = input.trim().toLowerCase(Locale.ROOT);
             if (trimmed.isEmpty()) {
                 return 'q';
             }
